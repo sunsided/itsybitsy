@@ -42,7 +42,7 @@ impl BitBox {
     /// Creates a set without members that can hold `0..capacity`.
     #[must_use]
     pub fn empty(capacity: usize) -> Self {
-        BitVec::repeat(false, capacity).into()
+        BitVec::zeros(capacity).into()
     }
 
     /// Creates the set of all integers `0..capacity`.

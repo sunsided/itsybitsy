@@ -100,7 +100,7 @@ pub trait BitOpsMut: BitSink {
     /// Like [`apply_effects`](Self::apply_effects), and returns the changed bits.
     ///
     /// For heap-allocated types this allocates the result; see
-    /// [`apply_delta_into`](Self::apply_delta_into) to reuse one.
+    /// [`apply_delta_into`](Self::apply_delta_into) to reuse one, which also works for views.
     ///
     /// # Panics
     ///
@@ -110,7 +110,7 @@ pub trait BitOpsMut: BitSink {
     #[track_caller]
     fn apply_delta<A: BitSource, D: BitSource>(&mut self, adds: A, deletes: D) -> Self
     where
-        Self: Clone,
+        Self: OwnedBits,
     {
         let mut changes = self.clone();
         self.apply_delta_into(adds, deletes, &mut changes);
@@ -120,3 +120,26 @@ pub trait BitOpsMut: BitSink {
 }
 
 impl<S: BitSink + ?Sized> BitOpsMut for S {}
+
+/// A [`BitSink`] that owns its bits, so that a clone has its own memory.
+///
+/// [`BitOpsMut::apply_delta`] stores its result in a clone. Do not implement this trait for
+/// types whose clones share memory, such as [`BitViewCell`](crate::BitViewCell): the result
+/// would overwrite the state.
+///
+/// ```compile_fail,E0277
+/// use itsybitsy::{Lsb0, prelude::*};
+///
+/// let mut data = [0_u8; 1];
+/// let mut view = data.view_bits_cell::<Lsb0>();
+/// let _ = view.apply_delta(view, view);
+/// ```
+pub trait OwnedBits: BitSink + Clone {}
+
+impl<const BITS: usize, const WORDS: usize> OwnedBits for crate::BitSet<BITS, WORDS> {}
+
+#[cfg(feature = "alloc")]
+impl OwnedBits for crate::BitBox {}
+
+#[cfg(feature = "alloc")]
+impl OwnedBits for crate::BitVec {}

@@ -268,3 +268,26 @@ fn cell_views_share_elements() {
     assert_eq!(view.count_ones(), 5);
     assert_eq!(data, [0b0111_1000_0000_0000, 1]);
 }
+
+#[test]
+fn cell_views_can_change_during_an_iteration() {
+    for value in [false, true] {
+        let mut data = [if value { 1 } else { u64::MAX }; 6];
+        let view = data.view_bits_cell::<Lsb0>();
+        let mut found = 0;
+
+        for index in view.iter_ones() {
+            assert!(index < view.len());
+            found += 1;
+
+            if index == 0 {
+                view.slice(64..).fill(value);
+            }
+        }
+
+        assert!(found >= 1);
+        let mut backwards = view.iter_ones();
+        view.slice(..).fill(value);
+        while backwards.next_back().is_some() {}
+    }
+}

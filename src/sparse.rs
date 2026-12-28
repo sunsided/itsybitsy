@@ -10,6 +10,7 @@ use core::fmt;
 pub(crate) use container::{ARRAY_MAX, CHUNK_BITS, Container};
 pub(crate) use run::Run;
 
+use crate::ops::BitOps;
 use crate::source::BitSource;
 use crate::vec::BitVec;
 use crate::view::View;
@@ -130,11 +131,22 @@ impl SparseBitSet {
     pub fn to_bitvec(&self, len: usize) -> BitVec {
         let mut bits = BitVec::zeros(len);
 
-        for value in self {
-            bits.set(
-                usize::try_from(value).expect("members are below `len`"),
-                true,
-            );
+        for chunk in &self.chunks {
+            let start = usize::from(chunk.key) * CHUNK_BITS;
+
+            if let Container::Array(members) = &chunk.members {
+                for &member in members {
+                    bits.set(start + usize::from(member), true);
+                }
+
+                continue;
+            }
+
+            let width = len.saturating_sub(start).min(CHUNK_BITS);
+            let members = chunk.members.to_bits();
+            let (inside, outside) = members.slice(..).split_at(width);
+            assert!(outside.none(), "bit index out of range");
+            bits.slice_mut(start..start + width).copy_from(inside);
         }
 
         bits

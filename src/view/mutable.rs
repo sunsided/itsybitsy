@@ -101,7 +101,9 @@ impl<M: MemoryMut, O: BitOrder> View<M, O> {
 
     /// Overwrites all bits with those of `source`, once.
     ///
-    /// The same as [`BitOpsMut::assign`].
+    /// The same as [`BitOpsMut::assign`]. If `source` is a [`BitViewCell`](super::BitViewCell)
+    /// that overlaps this view, bits can be overwritten before they are read. Use
+    /// [`copy_within`](Self::copy_within) on a view of both ranges instead.
     ///
     /// # Panics
     ///

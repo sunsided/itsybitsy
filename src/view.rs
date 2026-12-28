@@ -67,6 +67,9 @@ pub type BitViewMut<'a, T, O = Lsb0> = View<&'a mut [T], O>;
 ///
 /// Several of them may write to the same element, so this view can be split at any bit. In
 /// exchange it cannot leave its thread.
+///
+/// Operations that write to one view and read from another expect that the two do not
+/// overlap.
 pub type BitViewCell<'a, T, O = Lsb0> = View<&'a [Cell<T>], O>;
 
 /// Creates views from integer slices and arrays.

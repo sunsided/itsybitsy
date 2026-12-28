@@ -299,6 +299,10 @@ impl<const D: usize> BitGrid<D> {
 
     /// Decodes the output of [`to_bytes`](Self::to_bytes).
     ///
+    /// A grid without bits can have huge extents, for example 2^40 rows of length zero, in a
+    /// few bytes. For untrusted input, check [`is_empty`](Self::is_empty) before you loop over
+    /// rows or columns.
+    ///
     /// # Errors
     ///
     /// Returns [`DecodeError::Shape`] if the grid does not have `D` dimensions or if its
