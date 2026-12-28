@@ -1,4 +1,6 @@
 /target
 /fuzz/target
+/fuzz/coverage
 /fuzz/artifacts
 /fuzz/corpus
+/lcov.info
