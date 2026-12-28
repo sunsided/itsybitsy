@@ -26,6 +26,6 @@ applyTo: ".github/workflows/**,.github/dependabot.yml,Taskfile.dist.yaml,fuzz/Ta
 - If a new job must pass before a merge, also add it to branch protection. Say this in the
   PR.
 - These jobs are not part of `task ci`: `Miri` (use `task miri`), `coverage`, `semver`, and all
-  jobs in `security.yml`. Kani (`task kani`) runs only locally.
+  jobs in `security.yml`. `weekly.yml` runs the fuzz targets and Kani (`task kani`).
 - The Miri runs enable the `bitslice` feature only with Tree Borrows. Stacked Borrows rejects
   the encoding. Do not enable the feature in the other runs.
