@@ -16,11 +16,15 @@
 //! # }
 //! ```
 
+mod counting;
+
 use core::hash::{BuildHasher, Hash};
 
 use crate::boxed::BitBox;
 use crate::effects::BitOpsMut;
 use crate::ops::BitOps;
+
+pub use counting::CountingBloomFilter;
 
 /// An approximate set with false positives, but without false negatives.
 ///
@@ -28,7 +32,8 @@ use crate::ops::BitOps;
 /// randomly seeded default of the standard library. [`with_hasher`](Self::with_hasher) takes
 /// any other, also without `std`.
 ///
-/// Values cannot be removed: their bits can belong to other values too.
+/// Values cannot be removed: their bits can belong to other values too. Use
+/// [`CountingBloomFilter`] if you need that.
 #[derive(Clone, Debug)]
 pub struct BloomFilter<S> {
     /// The filter bits. Never empty.
@@ -72,12 +77,7 @@ impl<S: BuildHasher> BloomFilter<S> {
     #[must_use]
     #[track_caller]
     pub fn with_hasher(items: usize, rate: f64, hasher: S) -> Self {
-        assert!(
-            rate > 0.0 && rate < 1.0,
-            "the rate of false positives must be between 0 and 1"
-        );
-        let probes = probes_for(rate);
-        let bits = bits_for(items, probes).expect("the filter is too large");
+        let (probes, bits) = plan(items, rate);
 
         Self {
             bits: BitBox::empty(bits),
@@ -92,7 +92,7 @@ impl<S: BuildHasher> BloomFilter<S> {
     pub fn insert<T: Hash + ?Sized>(&mut self, value: &T) -> bool {
         let mut missing = false;
 
-        for position in self.positions(value) {
+        for position in positions(&self.hasher, self.probes, self.bits.capacity(), value) {
             missing |= self.bits.insert(position);
         }
 
@@ -104,7 +104,7 @@ impl<S: BuildHasher> BloomFilter<S> {
     /// Calls the hash function once and touches at most [`probes`](Self::probes) bits.
     #[must_use]
     pub fn may_contain<T: Hash + ?Sized>(&self, value: &T) -> bool {
-        self.positions(value)
+        positions(&self.hasher, self.probes, self.bits.capacity(), value)
             .all(|position| self.bits.contains(position))
     }
 
@@ -129,21 +129,6 @@ impl<S: BuildHasher> BloomFilter<S> {
             "the filters use different hash functions"
         );
         self.bits |= &other.bits;
-    }
-
-    /// Returns the positions of the bits that belong to a value.
-    fn positions<T: Hash + ?Sized>(&self, value: &T) -> impl Iterator<Item = usize> + use<T, S> {
-        // Double hashing: an arithmetic sequence is as good here as independent hashes. The
-        // odd step keeps the positions apart.
-        let start = mix(self.hasher.hash_one(value));
-        let step = mix(start) | 1;
-        let len = self.bits.capacity();
-
-        (0..self.probes).map(move |probe| {
-            let hash = start.wrapping_add(step.wrapping_mul(u64::from(probe)));
-
-            scale(hash, len)
-        })
     }
 }
 
@@ -186,6 +171,44 @@ impl<S: BuildHasher, T: Hash> Extend<T> for BloomFilter<S> {
 
 /// Hashed by both sides of a union to find out whether their hash functions agree.
 const PROBE_VALUE: u64 = 0x6974_7379_6269_7473;
+
+/// Returns the number of probes and positions for `items` values and a rate of false
+/// positives.
+///
+/// # Panics
+///
+/// Panics if `rate` is not between 0 and 1, both exclusive, or if the number of positions
+/// does not fit in `usize`.
+#[track_caller]
+fn plan(items: usize, rate: f64) -> (u32, usize) {
+    assert!(
+        rate > 0.0 && rate < 1.0,
+        "the rate of false positives must be between 0 and 1"
+    );
+    let probes = probes_for(rate);
+    let len = bits_for(items, probes).expect("the filter is too large");
+
+    (probes, len)
+}
+
+/// Returns the positions below `len` that belong to a value. They can repeat.
+fn positions<T: Hash + ?Sized, S: BuildHasher>(
+    hasher: &S,
+    probes: u32,
+    len: usize,
+    value: &T,
+) -> impl Iterator<Item = usize> + use<T, S> {
+    // Double hashing: an arithmetic sequence is as good here as independent hashes. The odd
+    // step keeps the positions apart.
+    let start = mix(hasher.hash_one(value));
+    let step = mix(start) | 1;
+
+    (0..probes).map(move |probe| {
+        let hash = start.wrapping_add(step.wrapping_mul(u64::from(probe)));
+
+        scale(hash, len)
+    })
+}
 
 /// Returns the smallest number of probes that reaches `rate` in a half full filter, where
 /// each probe halves the rate.
