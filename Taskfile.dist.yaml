@@ -1,0 +1,134 @@
+version: "3"
+
+vars:
+  # Miri needs a nightly toolchain that ships the component.
+  NIGHTLY: '{{ .NIGHTLY | default "nightly" }}'
+
+tasks:
+  default:
+    cmds:
+      - task --list --sort=none
+    silent: true
+
+  build:
+    desc: Build the library with all features
+    cmd: cargo build --all-features
+
+  test:
+    desc: Run all tests and doctests
+    cmds:
+      - cargo nextest run --all-features {{.CLI_ARGS}}
+      - cargo test --doc --all-features
+    preconditions:
+      - sh: command -v cargo-nextest
+        msg: "cargo-nextest not found: cargo install cargo-nextest"
+
+  test:word32:
+    desc: Run the tests with 32-bit storage words
+    env:
+      RUSTFLAGS: --cfg itsybitsy_word32
+      RUSTDOCFLAGS: --cfg itsybitsy_word32
+      CARGO_TARGET_DIR: target/word32
+    cmd: cargo test --all-features
+
+  test:portable:
+    desc: Run the tests without runtime CPU detection
+    cmd: cargo test --no-default-features --features alloc
+
+  fmt:
+    desc: Format the code
+    aliases: [format]
+    cmd: cargo fmt --all
+
+  fmt:check:
+    desc: Check the formatting
+    cmd: cargo fmt --all --check
+
+  lint:
+    desc: Pedantic clippy for every feature set, warnings are errors
+    cmds:
+      - cargo clippy --all-targets --all-features -- -D warnings
+      - cargo clippy --no-default-features -- -D warnings
+      - cargo clippy --no-default-features --features alloc -- -D warnings
+
+  docs:
+    desc: Build the documentation, private items included
+    aliases: [doc]
+    env:
+      RUSTDOCFLAGS: -D warnings
+    cmd: cargo doc --all-features --no-deps --document-private-items
+
+  bench:
+    desc: Run the benchmarks (filter with `task bench -- count`)
+    cmd: cargo bench --all-features -- {{.CLI_ARGS}}
+
+  embedded:
+    desc: Build without std for embedded and wasm targets
+    cmds:
+      - for: [thumbv6m-none-eabi, thumbv7em-none-eabihf, riscv32imc-unknown-none-elf, wasm32-unknown-unknown]
+        cmd: cargo build --no-default-features --target {{.ITEM}}
+      - for: [thumbv6m-none-eabi, thumbv7em-none-eabihf, riscv32imc-unknown-none-elf, wasm32-unknown-unknown]
+        cmd: cargo build --no-default-features --features alloc --target {{.ITEM}}
+
+  msrv:
+    desc: Check the library on the minimum supported Rust version
+    cmd: cargo +1.95 check --all-features
+
+  miri:
+    desc: Interpret the tests under Stacked Borrows and Tree Borrows
+    env:
+      PROPTEST_CASES: "4"
+    cmds:
+      - MIRIFLAGS="-Zmiri-disable-isolation -Zmiri-strict-provenance" cargo +{{.NIGHTLY}} miri test --all-features --lib --tests
+      - MIRIFLAGS="-Zmiri-disable-isolation -Zmiri-strict-provenance -Zmiri-tree-borrows" cargo +{{.NIGHTLY}} miri test --all-features --lib --tests
+    preconditions:
+      - sh: cargo +{{.NIGHTLY}} miri --version
+        msg: "Miri not found: rustup +nightly component add miri rust-src"
+
+  miri:targets:
+    desc: Interpret the tests for 32-bit, ARM and big-endian targets
+    env:
+      PROPTEST_CASES: "4"
+      MIRIFLAGS: -Zmiri-disable-isolation
+    cmds:
+      - for: [i686-unknown-linux-gnu, aarch64-unknown-linux-gnu, s390x-unknown-linux-gnu]
+        cmd: cargo +{{.NIGHTLY}} miri test --all-features --lib --tests --target {{.ITEM}}
+
+  kani:
+    desc: Prove the low-level primitives
+    cmd: cargo kani --no-default-features --features alloc
+    preconditions:
+      - sh: command -v cargo-kani
+        msg: "Kani not found: cargo install --locked kani-verifier && cargo kani setup"
+
+  fuzz:smoke:
+    desc: Fuzz the decoder for 60 seconds
+    cmd: cargo +{{.NIGHTLY}} fuzz run decode -- -max_total_time=60
+    preconditions:
+      - sh: command -v cargo-fuzz
+        msg: "cargo-fuzz not found: cargo install cargo-fuzz"
+
+  deny:
+    desc: Check licenses, advisories and sources of dependencies
+    cmd: cargo deny check
+
+  check:
+    desc: All static checks
+    cmds:
+      - task: fmt:check
+      - task: lint
+      - task: docs
+      - task: msrv
+
+  ci:
+    desc: Everything CI runs except Miri, Kani and fuzzing
+    cmds:
+      - task: check
+      - task: test
+      - task: test:word32
+      - task: test:portable
+      - task: embedded
+
+  clean:
+    desc: Remove build output
+    cmd: cargo clean

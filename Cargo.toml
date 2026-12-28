@@ -1,0 +1,65 @@
+[package]
+name = "itsybitsy"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+description = "Bit computation and bit addressing: fused set operations, lazy expressions, rank/select, views, grids and sparse sets"
+license = "EUPL-1.2 OR MIT OR Apache-2.0"
+authors = ["Markus Mayer"]
+repository = "https://github.com/sunsided/itsybitsy"
+readme = "README.md"
+keywords = ["bitset", "bitvec", "bits", "simd", "no_std"]
+categories = ["data-structures", "no-std", "embedded", "algorithms"]
+exclude = [".github", "fuzz"]
+
+[package.metadata.docs.rs]
+all-features = true
+
+[features]
+default = ["std"]
+# Runtime CPU feature detection. Without it only compile-time target features are used.
+std = ["alloc"]
+# Heap-allocated types: BitVec, BitBox, grids, sparse sets and rank indexes.
+alloc = []
+# Parallel reductions and evaluation.
+rayon = ["std", "dep:rayon"]
+# Serialize and Deserialize through the interchange format.
+serde = ["alloc", "dep:serde"]
+
+[dependencies]
+rayon = { version = "1.12", optional = true }
+serde = { version = "1", default-features = false, features = ["alloc"], optional = true }
+
+[dev-dependencies]
+bitvec = "1.1"
+fixedbitset = "0.5"
+proptest = "1.12"
+serde_json = "1"
+
+# Criterion does not build for the targets Miri interprets, and Miri never runs benches.
+[target.'cfg(not(miri))'.dev-dependencies]
+criterion = "0.8.2"
+
+[[bench]]
+name = "dense"
+harness = false
+
+[lints.rust]
+missing_docs = "warn"
+# Denied, not forbidden: SIMD dispatch and the BitSlice encoding carry scoped expectations.
+unsafe_code = "deny"
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(itsybitsy_word32)", "cfg(kani)"] }
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+mod_module_files = "deny"
+missing_docs_in_private_items = "warn"
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+undocumented_unsafe_blocks = "warn"
+multiple_unsafe_ops_per_block = "warn"
+cognitive_complexity = "warn"
+
+[lints.rustdoc]
+broken_intra_doc_links = "deny"
+private_intra_doc_links = "allow"
