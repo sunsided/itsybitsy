@@ -3,6 +3,7 @@
 use core::iter::FusedIterator;
 
 use crate::expr::Not;
+use crate::kernel;
 use crate::ops::BitOps;
 use crate::source::BitSource;
 use crate::word::{WORD_BITS, Word, word_mask, words_for};
@@ -12,12 +13,12 @@ use crate::word::{WORD_BITS, Word, word_mask, words_for};
 /// Created by [`BitOps::iter_ones`]. The current word is cached, so each step costs a
 /// trailing-zero count and one bit clear.
 ///
-/// The ones are counted when the iterator is created, and the count is updated once per
-/// word, so [`len`](ExactSizeIterator::len) takes constant time. Use [`BitOps::first_one`]
-/// to find a single position without that count.
+/// Nothing is counted in advance. [`size_hint`](Iterator::size_hint) and
+/// [`len`](ExactSizeIterator::len) are exact, but each call counts the ones that are left,
+/// in time linear in the number of words. `collect` does this once to allocate the right size.
 ///
 /// A [`BitViewCell`](crate::BitViewCell) can change during the iteration. The iterator then
-/// stays in range, but it can miss changed bits, and its length is no longer exact.
+/// stays in range, but it can miss changed bits.
 #[derive(Clone, Debug)]
 #[must_use = "iterators are lazy and do nothing unless consumed"]
 pub struct Ones<S> {
@@ -31,8 +32,6 @@ pub struct Ones<S> {
     back_index: usize,
     /// Bits of the back word that were not yielded yet.
     back: Word,
-    /// Number of ones in the words strictly between front and back.
-    between: usize,
 }
 
 /// Iterator over the positions of cleared bits, in ascending order.
@@ -49,11 +48,6 @@ impl<S: BitSource> Ones<S> {
         let load = |index| source.word(index) & word_mask(bits, index);
         let front = if bits == 0 { 0 } else { load(0) };
         let back = if back_index == 0 { 0 } else { load(back_index) };
-        let between = if back_index <= 1 {
-            0
-        } else {
-            source.count_ones() - ones_in(front) - ones_in(back)
-        };
 
         Self {
             source,
@@ -61,41 +55,25 @@ impl<S: BitSource> Ones<S> {
             front,
             back_index,
             back,
-            between,
         }
     }
 
     /// Loads the next word that has a one into the empty front; false if there is none.
     #[inline]
     fn refill_front(&mut self) -> bool {
-        if self.between == 0 {
-            return self.take_back();
-        }
-
         while self.front == 0 {
-            self.front_index += 1;
+            if self.front_index + 1 >= self.back_index {
+                self.front_index = self.back_index;
+                self.front = core::mem::take(&mut self.back);
 
-            // Only reached if the bits changed after they were counted.
-            if self.front_index >= self.back_index {
-                return self.take_back();
+                return self.front != 0;
             }
 
+            self.front_index += 1;
             self.front = self.source.word(self.front_index);
         }
 
-        self.between = self.between.saturating_sub(ones_in(self.front));
-
         true
-    }
-
-    /// Moves the back word to the empty front; false if it has no ones.
-    #[inline]
-    fn take_back(&mut self) -> bool {
-        self.between = 0;
-        self.front_index = self.back_index;
-        self.front = core::mem::take(&mut self.back);
-
-        self.front != 0
     }
 
     /// Loads the previous word that has a one into the empty back; false if there is none.
@@ -103,23 +81,14 @@ impl<S: BitSource> Ones<S> {
     /// The bits of the front word stay in front.
     #[inline]
     fn refill_back(&mut self) -> bool {
-        if self.between == 0 {
-            return false;
-        }
-
         while self.back == 0 {
-            // Only true if the bits changed after they were counted.
-            if self.back_index <= self.front_index + 1 {
-                self.between = 0;
-
+            if self.front_index + 1 >= self.back_index {
                 return false;
             }
 
             self.back_index -= 1;
             self.back = self.source.word(self.back_index);
         }
-
-        self.between = self.between.saturating_sub(ones_in(self.back));
 
         true
     }
@@ -163,7 +132,8 @@ impl<S: BitSource> Iterator for Ones<S> {
 
     #[inline]
     fn size_hint(&self) -> (usize, Option<usize>) {
-        let len = self.between + ones_in(self.front) + ones_in(self.back);
+        let between = kernel::count_words(&self.source, self.front_index + 1..self.back_index);
+        let len = between + ones_in(self.front) + ones_in(self.back);
 
         (len, Some(len))
     }

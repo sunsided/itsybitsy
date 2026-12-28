@@ -15,6 +15,8 @@
 
 mod dispatch;
 
+use core::ops::Range;
+
 use crate::source::{BitSink, BitSource};
 use crate::word::{
     BLOCK_BITS, BLOCK_WORDS, Block, WORD_BITS, Word, check_lengths, clear_tail, tail_mask,
@@ -44,20 +46,57 @@ impl<S: BitSource> Kernel for CountOnes<S> {
     )]
     #[inline(always)]
     fn run(self) -> usize {
-        let bits = self.0.bit_len();
-        let blocks = bits / BLOCK_BITS;
-        let mut count = 0;
+        let words = self.0.bit_len() / WORD_BITS;
 
-        for index in 0..blocks {
-            count += count_block(&self.0.block(index));
-        }
-
-        for index in blocks * BLOCK_WORDS..bits / WORD_BITS {
-            count += self.0.word(index).count_ones() as usize;
-        }
-
-        count + tail_word(&self.0).count_ones() as usize
+        count_range(&self.0, 0..words) + tail_word(&self.0).count_ones() as usize
     }
+}
+
+/// Counts the ones in some words of a source.
+struct CountWords<S> {
+    /// The source.
+    source: S,
+    /// Indexes of the words, without an incomplete last word.
+    words: Range<usize>,
+}
+
+impl<S: BitSource> Kernel for CountWords<S> {
+    type Output = usize;
+
+    #[expect(
+        clippy::inline_always,
+        reason = "must inherit the caller's target features"
+    )]
+    #[inline(always)]
+    fn run(self) -> usize {
+        count_range(&self.source, self.words)
+    }
+}
+
+/// Counts the ones in complete words, in whole blocks where possible.
+#[expect(
+    clippy::inline_always,
+    reason = "must inherit the caller's target features"
+)]
+#[inline(always)]
+fn count_range<S: BitSource>(source: &S, words: Range<usize>) -> usize {
+    let first_block = words.start.div_ceil(BLOCK_WORDS);
+    let last_block = (words.end / BLOCK_WORDS).max(first_block);
+    let mut count = 0;
+
+    for index in words.start..words.end.min(first_block * BLOCK_WORDS) {
+        count += source.word(index).count_ones() as usize;
+    }
+
+    for index in first_block..last_block {
+        count += count_block(&source.block(index));
+    }
+
+    for index in last_block * BLOCK_WORDS..words.end {
+        count += source.word(index).count_ones() as usize;
+    }
+
+    count
 }
 
 /// Returns the incomplete last word of `source` without its unused bits, or zero.
@@ -274,6 +313,12 @@ pub(crate) fn count_ones<S: BitSource>(source: S) -> usize {
     let bits = source.bit_len();
 
     dispatch::run(bits, CountOnes(source))
+}
+
+/// Counts the ones in the given words of `source`, which must not include an incomplete one.
+#[inline]
+pub(crate) fn count_words<S: BitSource>(source: S, words: Range<usize>) -> usize {
+    dispatch::run(words.len() * WORD_BITS, CountWords { source, words })
 }
 
 /// Tests whether `source` contains a one.

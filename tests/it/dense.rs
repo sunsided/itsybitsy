@@ -8,6 +8,45 @@ use proptest::prelude::*;
 
 use crate::common::{assert_clean, one, ones, pack, three, two, unpack, zip};
 
+/// The length must be exact for every start and end of the words that are left.
+#[test]
+fn iterator_length_is_exact_in_long_sequences() {
+    let bits: BitVec = (0..2100).map(|index| index % 40 == 7).collect();
+    let mut from_front = bits.iter_ones();
+
+    for left in (0..bits.count_ones()).rev() {
+        from_front.next();
+        assert_eq!(from_front.len(), left);
+        let mut from_both = from_front.clone();
+
+        for left in (0..left).rev() {
+            from_both.next_back();
+            assert_eq!(from_both.len(), left);
+        }
+    }
+
+    assert_eq!(from_front.next(), None);
+}
+
+/// The length must not include the ones that follow the end of a view in memory.
+#[test]
+fn iterator_length_ignores_bits_past_the_end() {
+    let memory = BitVec::repeat(true, 1200);
+
+    for range in [0..1100, 5..1105, 0..600, 0..100, 0..1] {
+        let bits = memory.slice(range);
+        let mut rest = bits.iter_ones();
+
+        for left in (0..bits.len()).rev() {
+            rest.next();
+            assert_eq!(rest.len(), left);
+        }
+
+        assert_eq!(rest.next(), None);
+        assert_eq!(bits.iter_zeros().len(), 0);
+    }
+}
+
 proptest! {
     #[test]
     fn reductions_match_reference(bits in one()) {
