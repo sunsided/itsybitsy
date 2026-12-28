@@ -68,17 +68,18 @@ impl<S: BitSource> Ones<S> {
     /// Loads the next word that has a one into the empty front; false if there is none.
     #[inline]
     fn refill_front(&mut self) -> bool {
-        while self.front == 0 {
-            // The count can be too high if the bits changed, so the index is checked too.
-            if self.between == 0 || self.front_index + 1 >= self.back_index {
-                self.between = 0;
-                self.front_index = self.back_index;
-                self.front = core::mem::take(&mut self.back);
+        if self.between == 0 {
+            return self.take_back();
+        }
 
-                return self.front != 0;
+        while self.front == 0 {
+            self.front_index += 1;
+
+            // Only reached if the bits changed after they were counted.
+            if self.front_index >= self.back_index {
+                return self.take_back();
             }
 
-            self.front_index += 1;
             self.front = self.source.word(self.front_index);
         }
 
@@ -87,14 +88,28 @@ impl<S: BitSource> Ones<S> {
         true
     }
 
+    /// Moves the back word to the empty front; false if it has no ones.
+    #[inline]
+    fn take_back(&mut self) -> bool {
+        self.between = 0;
+        self.front_index = self.back_index;
+        self.front = core::mem::take(&mut self.back);
+
+        self.front != 0
+    }
+
     /// Loads the previous word that has a one into the empty back; false if there is none.
     ///
     /// The bits of the front word stay in front.
     #[inline]
     fn refill_back(&mut self) -> bool {
+        if self.between == 0 {
+            return false;
+        }
+
         while self.back == 0 {
-            // As in `refill_front`.
-            if self.between == 0 || self.front_index + 1 >= self.back_index {
+            // Only true if the bits changed after they were counted.
+            if self.back_index <= self.front_index + 1 {
                 self.between = 0;
 
                 return false;
