@@ -64,19 +64,19 @@ some noise. Reproduce them with `task bench`.
 | | 64 Ki | **156 ns** | 199 ns ² | |
 | The same, with the changed bits | 128 | **4.2 ns** | 6.6 ns ² | |
 | | 64 Ki | **217 ns** | 349 ns ² | |
-| Iterate ones, half set | 64 Ki | 19.0 µs | **17.9 µs** | 198 µs |
-| Iterate ones, 1 of 16 set | 64 Ki | 3.1 µs | **2.2 µs** | 28 µs |
-| Iterate ones, 1 of 256 set | 64 Ki | 816 ns | **477 ns** | 2.0 µs |
+| Iterate ones, half set | 64 Ki | 19.8 µs | **17.9 µs** | 209 µs |
+| Iterate ones, 1 of 16 set | 64 Ki | 2.2 µs | **2.0 µs** | 29 µs |
+| Iterate ones, 1 of 256 set | 64 Ki | 511 ns | 477 to 681 ns ³ | 2.0 µs |
 | `(a & b) \| (c & !d)`, count | 64 Ki | **300 ns** | | 31 µs ¹ |
 | | 16 Mi | **108 µs** | | 8.1 ms ¹ |
 | Copy to another bit offset | 64 Ki | **1.1 µs** | | 9.4 µs |
 
 ¹ No direct API: clones an operand and counts the result. ² Two calls, or four with
-the changed bits.
+the changed bits. ³ The same code differs between builds of the benchmark.
 
 The same expression with temporary vectors of this crate takes 865 ns at 64 Ki and 492 µs at
-16 Mi. Set-bit iterators know their exact length in constant time. That takes one counting
-pass up front, which `fixedbitset` does not make.
+16 Mi. Set-bit iterators know their exact length, but `len` counts the ones that are left each
+time you call it.
 
 Rank and select on 16 Mi bits, at scattered positions:
 

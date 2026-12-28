@@ -8,6 +8,26 @@ use proptest::prelude::*;
 
 use crate::common::{assert_clean, one, ones, pack, three, two, unpack, zip};
 
+/// The length must be exact for every start and end of the words that are left.
+#[test]
+fn iterator_length_is_exact_in_long_sequences() {
+    let bits: BitVec = (0..2100).map(|index| index % 40 == 7).collect();
+    let mut from_front = bits.iter_ones();
+
+    for left in (0..bits.count_ones()).rev() {
+        from_front.next();
+        assert_eq!(from_front.len(), left);
+        let mut from_both = from_front.clone();
+
+        for left in (0..left).rev() {
+            from_both.next_back();
+            assert_eq!(from_both.len(), left);
+        }
+    }
+
+    assert_eq!(from_front.next(), None);
+}
+
 proptest! {
     #[test]
     fn reductions_match_reference(bits in one()) {
