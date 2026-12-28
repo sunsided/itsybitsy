@@ -227,7 +227,7 @@ tasks:
       - sh: cargo semver-checks --version
         msg: "cargo-semver-checks not found - cargo install --locked cargo-semver-checks"
     cmds:
-      - cargo semver-checks 
+      - cargo semver-checks
 
   coverage:
     desc: Write a coverage report to lcov.info (HTML with `task coverage -- --html`)

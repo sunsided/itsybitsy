@@ -1,5 +1,12 @@
 # itsybitsy
 
+[![crates.io](https://img.shields.io/crates/v/itsybitsy.svg)](https://crates.io/crates/itsybitsy)
+[![docs.rs](https://img.shields.io/docsrs/itsybitsy)](https://docs.rs/itsybitsy)
+[![CI](https://github.com/sunsided/itsybitsy/actions/workflows/ci.yml/badge.svg)](https://github.com/sunsided/itsybitsy/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/sunsided/itsybitsy/graph/badge.svg)](https://codecov.io/gh/sunsided/itsybitsy)
+[![MSRV](https://img.shields.io/crates/msrv/itsybitsy)](https://crates.io/crates/itsybitsy)
+[![License](https://img.shields.io/crates/l/itsybitsy)](https://github.com/sunsided/itsybitsy#license)
+
 Bit computation and bit addressing for Rust. `no_std`, no mandatory dependencies.
 
 - **Fused operations.** Intersection counts, Hamming distances, subset tests and state
@@ -10,6 +17,15 @@ Bit computation and bit addressing for Rust. `no_std`, no mandatory dependencies
 - **Rank and select** with three index structures, one of them updatable.
 - **More shapes.** Grids with morphology, compressed sparse sets, atomic sets, registers.
 - **A stable binary format** that is the same on every target.
+
+## Usage
+
+The crate is not on crates.io yet. Until then, depend on the repository:
+
+```toml
+[dependencies]
+itsybitsy = { git = "https://github.com/sunsided/itsybitsy" }
+```
 
 ```rust
 use itsybitsy::{BitSet, Msb0, bitset, prelude::*};
@@ -76,7 +92,8 @@ Rank and select on 16 Mi bits, at scattered positions:
   the experimental feature `bitslice`. Indexing must return a reference, so the position is
   hidden inside the pointer. Miri accepts that under Tree Borrows but calls it undefined
   behaviour under Stacked Borrows, and Rust has not settled on a model yet.
-- The AVX-512 code path has been compiled but not run yet.
+- The AVX-512 code path passes its tests on CI machines that support it. Its speed has not been
+  measured yet.
 
 ## Features
 
@@ -96,7 +113,7 @@ Unsafe code is limited to calling functions compiled for detected CPU features a
 optional `bitslice` feature, which Miri checks under Tree Borrows only. Every
 operation is compared with a naive reference, `fixedbitset` or `bitvec`. The tests also run
 under Miri with both borrow models and for 32-bit and big-endian targets, Kani proves the
-word primitives, and a fuzzer covers the decoder. `task --list` shows the commands.
+word primitives, and fuzzers cover the decoder and the edits of vectors and sparse sets. `task --list` shows the commands.
 
 The binary format is specified in
 [docs/format.md](https://github.com/sunsided/itsybitsy/blob/main/docs/format.md).
@@ -106,4 +123,12 @@ The binary format is specified in
 Licensed under [EUPL-1.2](https://github.com/sunsided/itsybitsy/blob/main/LICENSE-EUPL-1.2),
 [MIT](https://github.com/sunsided/itsybitsy/blob/main/LICENSE-MIT) or
 [Apache-2.0](https://github.com/sunsided/itsybitsy/blob/main/LICENSE-APACHE-2.0), at your
-option.
+option. The programs in `examples/` are public domain
+([CC0-1.0](https://github.com/sunsided/itsybitsy/blob/main/LICENSES/CC0-1.0.txt)), so copy from
+them freely.
+
+## Contributing
+
+See [CONTRIBUTING.md](https://github.com/sunsided/itsybitsy/blob/main/CONTRIBUTING.md). Unless
+you explicitly state otherwise, any contribution intentionally submitted for inclusion in this
+work by you shall be licensed as above, without any additional terms or conditions.
