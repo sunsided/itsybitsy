@@ -15,6 +15,9 @@ use crate::word::{WORD_BITS, Word, word_mask, words_for};
 /// The ones are counted when the iterator is created, and the count is updated once per
 /// word, so [`len`](ExactSizeIterator::len) takes constant time. Use [`BitOps::first_one`]
 /// to find a single position without that count.
+///
+/// A [`BitViewCell`](crate::BitViewCell) can change during the iteration. The iterator then
+/// stays in range, but it can miss changed bits, and its length is no longer exact.
 #[derive(Clone, Debug)]
 #[must_use = "iterators are lazy and do nothing unless consumed"]
 pub struct Ones<S> {
@@ -65,19 +68,21 @@ impl<S: BitSource> Ones<S> {
     /// Loads the next word that has a one into the empty front; false if there is none.
     #[inline]
     fn refill_front(&mut self) -> bool {
-        if self.between == 0 {
-            self.front_index = self.back_index;
-            self.front = core::mem::take(&mut self.back);
-
-            return self.front != 0;
-        }
-
         while self.front == 0 {
+            // The count can be too high if the bits changed, so the index is checked too.
+            if self.between == 0 || self.front_index + 1 >= self.back_index {
+                self.between = 0;
+                self.front_index = self.back_index;
+                self.front = core::mem::take(&mut self.back);
+
+                return self.front != 0;
+            }
+
             self.front_index += 1;
             self.front = self.source.word(self.front_index);
         }
 
-        self.between -= ones_in(self.front);
+        self.between = self.between.saturating_sub(ones_in(self.front));
 
         true
     }
@@ -87,16 +92,19 @@ impl<S: BitSource> Ones<S> {
     /// The bits of the front word stay in front.
     #[inline]
     fn refill_back(&mut self) -> bool {
-        if self.between == 0 {
-            return false;
-        }
-
         while self.back == 0 {
+            // As in `refill_front`.
+            if self.between == 0 || self.front_index + 1 >= self.back_index {
+                self.between = 0;
+
+                return false;
+            }
+
             self.back_index -= 1;
             self.back = self.source.word(self.back_index);
         }
 
-        self.between -= ones_in(self.back);
+        self.between = self.between.saturating_sub(ones_in(self.back));
 
         true
     }
