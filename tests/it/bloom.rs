@@ -200,14 +200,22 @@ fn full_counters_never_lose_a_value() {
 #[test]
 fn removing_unknown_values_does_not_underflow() {
     // Two probes in three counters: many values hit the same counter twice.
+    let mut mistaken = 0;
+
     for value in 1..100_u32 {
         let mut filter = CountingBloomFilter::with_hasher(1, 0.3, Fixed::default());
         filter.insert(&0_u32);
+        let before = format!("{filter:?}");
 
         if filter.remove(&value) {
+            mistaken += 1;
             assert!(!filter.may_contain(&value));
+        } else {
+            assert_eq!(format!("{filter:?}"), before);
         }
     }
+
+    assert!((1..99).contains(&mistaken), "both outcomes occur");
 }
 
 #[test]
