@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0](https://github.com/sunsided/itsybitsy/compare/v0.1.0...v0.2.0) - 2026-12-28
+
+### Added
+
+- Add CountingBloomFilter
+
+### Changed
+
+- Test iterator lengths on views with ones behind their end
+- Count the ones of an iterator only on request
+- Update the measurements in the README
+- Make the range check of the iterators cheaper
+- Avoid redundant work for zeros and sparse conversions
+- Document empty grids with huge extents
+- Evaluate apply_delta in blocks
+- Keep iterators in range when cell views change
+- Restrict apply_delta to types that own their bits
+- Check both outcomes of removing an unknown value
+
 ## [0.1.0](https://github.com/sunsided/itsybitsy/releases/tag/v0.1.0) - 2026-12-28
 
 ### Added
