@@ -31,6 +31,7 @@
 //! | [`BitGrid`] | bits in two or more dimensions | heap |
 //! | [`SparseBitSet`] | few or clustered `u32` integers | compressed, heap |
 //! | [`BloomFilter`] | an approximate set of any hashable values | heap |
+//! | [`CountingBloomFilter`] | the same with removal, in four times the memory | heap |
 //! | [`AtomicBitSet![N]`](struct@AtomicBitSet) | a set shared between threads | inline |
 //! | [`Register`] | bit fields of one integer | inline |
 //!
@@ -118,7 +119,7 @@ pub mod word;
 #[cfg(any(target_has_atomic = "32", target_arch = "arm", target_arch = "riscv32"))]
 pub use atomic::AtomicBitSet;
 #[cfg(feature = "alloc")]
-pub use bloom::BloomFilter;
+pub use bloom::{BloomFilter, CountingBloomFilter};
 #[cfg(feature = "alloc")]
 pub use boxed::BitBox;
 pub use effects::BitOpsMut;

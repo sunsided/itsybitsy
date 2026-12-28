@@ -2,7 +2,7 @@
 
 use std::hash::{BuildHasherDefault, DefaultHasher, Hasher};
 
-use itsybitsy::{BloomFilter, prelude::*};
+use itsybitsy::{BloomFilter, CountingBloomFilter, prelude::*};
 use proptest::prelude::*;
 
 /// A good hash function with a fixed seed, so that the rates are the same in each run.
@@ -126,4 +126,94 @@ fn impossible_requests_panic() {
         let create = || BloomFilter::with_hasher(items, rate, Fixed::default());
         assert!(std::panic::catch_unwind(create).is_err());
     }
+}
+
+proptest! {
+    #[test]
+    fn removal_keeps_all_other_values(values: Vec<u16>, removed in prop::collection::vec(any::<bool>(), 100)) {
+        // Too small on purpose, so that values share counters.
+        let mut filter = CountingBloomFilter::with_hasher(10, 0.1, Fixed::default());
+        filter.extend(&values);
+        let mut kept = Vec::new();
+
+        for (value, &remove) in values.iter().zip(removed.iter().cycle()) {
+            if remove {
+                prop_assert!(filter.remove(value));
+            } else {
+                kept.push(value);
+            }
+        }
+
+        prop_assert!(kept.iter().all(|value| filter.may_contain(value)));
+    }
+
+    #[test]
+    fn both_filters_agree_until_a_removal(values: Vec<u16>, queries: Vec<u16>) {
+        let mut plain = BloomFilter::with_hasher(20, 0.1, Fixed::default());
+        let mut counting = CountingBloomFilter::with_hasher(20, 0.1, Fixed::default());
+
+        for value in &values {
+            prop_assert_eq!(plain.insert(value), counting.insert(value));
+        }
+
+        for value in values.iter().chain(&queries) {
+            prop_assert_eq!(plain.may_contain(value), counting.may_contain(value));
+        }
+    }
+}
+
+#[test]
+fn removing_everything_empties_the_filter() {
+    let mut filter = CountingBloomFilter::with_hasher(100, 0.01, Fixed::default());
+    filter.extend(0..100_u32);
+    assert!((0..100_u32).all(|value| filter.remove(&value)));
+    assert!(filter.is_empty());
+    assert!(!filter.remove(&1_u32));
+    assert!(filter.is_empty());
+}
+
+#[test]
+fn repeated_values_are_counted() {
+    let mut filter = CountingBloomFilter::with_hasher(100, 0.01, Fixed::default());
+    assert!(filter.insert("a") && !filter.insert("a"));
+    assert!(filter.remove("a") && filter.may_contain("a"));
+    assert!(filter.remove("a") && !filter.may_contain("a"));
+}
+
+#[test]
+fn full_counters_never_lose_a_value() {
+    let mut filter = CountingBloomFilter::with_hasher(100, 0.01, Fixed::default());
+
+    for _ in 0..20 {
+        filter.insert("a");
+    }
+
+    for _ in 0..20 {
+        assert!(filter.remove("a"));
+    }
+
+    assert!(filter.may_contain("a"));
+    filter.clear();
+    assert!(filter.is_empty() && !filter.may_contain("a"));
+}
+
+#[test]
+fn removing_unknown_values_does_not_underflow() {
+    // Two probes in three counters: many values hit the same counter twice.
+    for value in 1..100_u32 {
+        let mut filter = CountingBloomFilter::with_hasher(1, 0.3, Fixed::default());
+        filter.insert(&0_u32);
+
+        if filter.remove(&value) {
+            assert!(!filter.may_contain(&value));
+        }
+    }
+}
+
+#[test]
+#[cfg(feature = "std")]
+fn randomly_seeded_counting_filters_work() {
+    let mut filter = CountingBloomFilter::new(10, 0.01);
+    assert_eq!(filter.probes(), 7);
+    assert!(filter.insert(&1) && filter.remove(&1) && filter.is_empty());
 }
