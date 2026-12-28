@@ -420,12 +420,20 @@ impl BitSource for BitVec {
         self.len
     }
 
-    #[inline]
+    #[expect(
+        clippy::inline_always,
+        reason = "must inherit the caller's target features"
+    )]
+    #[inline(always)]
     fn word(&self, index: usize) -> Word {
         self.words[index]
     }
 
-    #[inline]
+    #[expect(
+        clippy::inline_always,
+        reason = "must inherit the caller's target features"
+    )]
+    #[inline(always)]
     fn block(&self, index: usize) -> Block {
         block_of(&self.words, index)
     }

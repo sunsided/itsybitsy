@@ -30,16 +30,21 @@ macro_rules! view_tests {
 
             proptest! {
                 #[test]
-                fn reads_match_bitvec(bytes in prop::collection::vec(any::<u8>(), BYTES), range in range(BYTES * 8)) {
+                fn reads_match_references(bytes in prop::collection::vec(any::<u8>(), BYTES), range in range(BYTES * 8)) {
                     let data = elements!($type, bytes);
                     let actual = data.view_bits::<$order>().slice(range.clone());
-                    let expected = &BitSlice::<_, bitvec::order::$order>::from_slice(&data)[range.clone()];
-                    let reference: Vec<bool> = expected.iter().by_vals().collect();
-
+                    let reference: Vec<bool> = range.clone().map(|index| naive_bit::<_, $order>(&data, index)).collect();
                     prop_assert_eq!(unpack(actual), reference.clone());
+                    prop_assert_eq!(actual.to_bitvec(), pack(&reference));
+
+                    // `bitvec` 1.1.1 does not pass Miri.
+                    if cfg!(miri) {
+                        return Ok(());
+                    }
+
+                    let expected = &BitSlice::<_, bitvec::order::$order>::from_slice(&data)[range.clone()];
                     prop_assert_eq!(actual.count_ones(), expected.count_ones());
                     prop_assert!(actual.iter_ones().eq(expected.iter_ones()));
-                    prop_assert_eq!(actual.to_bitvec(), pack(&reference));
 
                     if (1..=32).contains(&range.len()) {
                         prop_assert_eq!(actual.load_le::<u32>(), expected.load_le::<u32>());
@@ -53,6 +58,7 @@ macro_rules! view_tests {
                 }
 
                 #[test]
+                #[cfg_attr(miri, ignore = "`bitvec` 1.1.1 does not pass Miri")]
                 fn stores_match_bitvec(bytes in prop::collection::vec(any::<u8>(), BYTES), range in range(BYTES * 8), value: u128) {
                     let range = range.start..range.end.min(range.start + 128);
                     prop_assume!(!range.is_empty());
@@ -102,8 +108,23 @@ view_tests!(u16_lsb0, u16, Lsb0);
 view_tests!(u16_msb0, u16, Msb0);
 view_tests!(u32_lsb0, u32, Lsb0);
 view_tests!(u32_msb0, u32, Msb0);
+// `bitvec` supports `u64` memory on 64-bit targets only.
+#[cfg(target_pointer_width = "64")]
 view_tests!(u64_lsb0, u64, Lsb0);
+#[cfg(target_pointer_width = "64")]
 view_tests!(u64_msb0, u64, Msb0);
+
+/// Reads one bit straight from the definition of the bit order.
+fn naive_bit<T: BitStore, O: BitOrder>(data: &[T], index: usize) -> bool {
+    let offset = index % T::BITS;
+    let shift = if O::LSB_FIRST {
+        offset
+    } else {
+        T::BITS - 1 - offset
+    };
+
+    data[index / T::BITS].to_u64() >> shift & 1 == 1
+}
 
 /// A random range inside `0..=len`.
 fn range(len: usize) -> impl Strategy<Value = std::ops::Range<usize>> {
@@ -193,7 +214,7 @@ proptest! {
     }
 
     #[test]
-    fn pieces_match_reference(bits in (0_usize..300).prop_flat_map(bools), size in 1_usize..80) {
+    fn pieces_match_reference(bits in (0_usize..if cfg!(miri) { 90 } else { 300 }).prop_flat_map(bools), size in 1_usize..80) {
         let packed = pack(&bits);
         let view = packed.slice(..);
         prop_assert!(view.chunks(size).map(unpack).eq(bits.chunks(size).map(<[bool]>::to_vec)));

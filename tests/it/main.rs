@@ -5,5 +5,8 @@ mod common;
 mod dense;
 mod embedded;
 mod exhaustive;
+mod format;
+mod grid;
 mod rank;
+mod sparse;
 mod view;

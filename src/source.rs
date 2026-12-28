@@ -44,7 +44,11 @@ pub trait BitSource {
     ///
     /// Callers only pass blocks that lie completely inside the sequence. Override this when
     /// a block can be fetched faster than word by word.
-    #[inline]
+    #[expect(
+        clippy::inline_always,
+        reason = "must inherit the caller's target features"
+    )]
+    #[inline(always)]
     fn block(&self, index: usize) -> Block {
         core::array::from_fn(|offset| self.word(index * BLOCK_WORDS + offset))
     }
@@ -56,12 +60,20 @@ impl<S: BitSource + ?Sized> BitSource for &S {
         (**self).bit_len()
     }
 
-    #[inline]
+    #[expect(
+        clippy::inline_always,
+        reason = "must inherit the caller's target features"
+    )]
+    #[inline(always)]
     fn word(&self, index: usize) -> Word {
         (**self).word(index)
     }
 
-    #[inline]
+    #[expect(
+        clippy::inline_always,
+        reason = "must inherit the caller's target features"
+    )]
+    #[inline(always)]
     fn block(&self, index: usize) -> Block {
         (**self).block(index)
     }
@@ -88,7 +100,11 @@ pub trait BitSink: BitSource {
 }
 
 /// Reads block `index` from plain word storage.
-#[inline]
+#[expect(
+    clippy::inline_always,
+    reason = "must inherit the caller's target features"
+)]
+#[inline(always)]
 pub(crate) fn block_of(words: &[Word], index: usize) -> Block {
     let start = index * BLOCK_WORDS;
     let mut block = [0; BLOCK_WORDS];

@@ -43,6 +43,22 @@ criterion = "0.8.2"
 [[bench]]
 name = "dense"
 harness = false
+required-features = ["alloc"]
+
+[[bench]]
+name = "rank"
+harness = false
+required-features = ["alloc"]
+
+[[example]]
+name = "planning"
+
+[[example]]
+name = "protocol"
+
+[[example]]
+name = "morphology"
+required-features = ["alloc"]
 
 [lints.rust]
 missing_docs = "warn"

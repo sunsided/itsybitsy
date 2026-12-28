@@ -188,7 +188,11 @@ impl<M: Memory, O: BitOrder> View<M, O> {
     }
 
     /// Reads up to one word of bits starting at `position`. Bits past the end are arbitrary.
-    #[inline]
+    #[expect(
+        clippy::inline_always,
+        reason = "must inherit the caller's target features"
+    )]
+    #[inline(always)]
     pub(crate) fn load_word(&self, position: usize) -> Word {
         let bits = M::Element::BITS;
         let position = self.start + position;
@@ -222,7 +226,11 @@ impl<M: Memory, O: BitOrder> View<M, O> {
     }
 
     /// Returns the backing words if the view starts at the first bit of a [`Word`] slice.
-    #[inline]
+    #[expect(
+        clippy::inline_always,
+        reason = "must inherit the caller's target features"
+    )]
+    #[inline(always)]
     fn plain_words(&self) -> Option<&[Word]> {
         if O::LSB_FIRST && self.start == 0 {
             self.memory.as_words()
@@ -233,16 +241,6 @@ impl<M: Memory, O: BitOrder> View<M, O> {
 }
 
 /// Narrows an accumulator to a [`Word`].
-#[cfg_attr(
-    any(
-        itsybitsy_word32,
-        all(not(target_pointer_width = "64"), not(target_family = "wasm"))
-    ),
-    expect(
-        clippy::cast_possible_truncation,
-        reason = "only the low word is wanted"
-    )
-)]
 #[inline]
 const fn truncate(value: u64) -> Word {
     value as Word
@@ -254,7 +252,11 @@ impl<M: Memory, O: BitOrder> BitSource for View<M, O> {
         self.len
     }
 
-    #[inline]
+    #[expect(
+        clippy::inline_always,
+        reason = "must inherit the caller's target features"
+    )]
+    #[inline(always)]
     fn word(&self, index: usize) -> Word {
         match self.plain_words() {
             Some(words) => words[index],
@@ -262,7 +264,11 @@ impl<M: Memory, O: BitOrder> BitSource for View<M, O> {
         }
     }
 
-    #[inline]
+    #[expect(
+        clippy::inline_always,
+        reason = "must inherit the caller's target features"
+    )]
+    #[inline(always)]
     fn block(&self, index: usize) -> Block {
         if let Some(words) = self.plain_words() {
             return block_of(words, index);

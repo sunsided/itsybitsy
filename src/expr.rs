@@ -22,6 +22,8 @@ use crate::source::BitSource;
 use crate::word::{Block, Word, check_lengths};
 
 /// Defines a lazy binary node.
+///
+/// The accessors are always inlined so that they inherit the caller's target features.
 macro_rules! binary_node {
     ($(#[$doc:meta])* $name:ident, $op:tt, $assign:tt) => {
         $(#[$doc])*
@@ -55,12 +57,12 @@ macro_rules! binary_node {
                 self.left.bit_len()
             }
 
-            #[inline]
+            #[inline(always)]
             fn word(&self, index: usize) -> Word {
                 self.left.word(index) $op self.right.word(index)
             }
 
-            #[inline]
+            #[inline(always)]
             fn block(&self, index: usize) -> Block {
                 let mut block = self.left.block(index);
 
@@ -120,7 +122,7 @@ macro_rules! impl_operators {
     };
 }
 
-/// Implements `&=`, `|=` and `^=` with any [`BitSource`](crate::BitSource) on the right.
+/// Implements `&=`, `|=` and `^=` with any [`BitSource`] on the right.
 macro_rules! impl_assign_operators {
     ([$($generics:tt)*] $type:ty) => {
         impl<$($generics)* Rhs: $crate::BitSource> core::ops::BitAndAssign<Rhs> for $type {
@@ -188,12 +190,20 @@ impl<S: BitSource> BitSource for Not<S> {
         self.source.bit_len()
     }
 
-    #[inline]
+    #[expect(
+        clippy::inline_always,
+        reason = "must inherit the caller's target features"
+    )]
+    #[inline(always)]
     fn word(&self, index: usize) -> Word {
         !self.source.word(index)
     }
 
-    #[inline]
+    #[expect(
+        clippy::inline_always,
+        reason = "must inherit the caller's target features"
+    )]
+    #[inline(always)]
     fn block(&self, index: usize) -> Block {
         self.source.block(index).map(|word| !word)
     }
@@ -227,12 +237,20 @@ impl<S: BitSource> BitSource for Prefix<S> {
         self.len
     }
 
-    #[inline]
+    #[expect(
+        clippy::inline_always,
+        reason = "must inherit the caller's target features"
+    )]
+    #[inline(always)]
     fn word(&self, index: usize) -> Word {
         self.source.word(index)
     }
 
-    #[inline]
+    #[expect(
+        clippy::inline_always,
+        reason = "must inherit the caller's target features"
+    )]
+    #[inline(always)]
     fn block(&self, index: usize) -> Block {
         self.source.block(index)
     }
@@ -264,7 +282,11 @@ impl BitSource for Repeat {
         self.len
     }
 
-    #[inline]
+    #[expect(
+        clippy::inline_always,
+        reason = "must inherit the caller's target features"
+    )]
+    #[inline(always)]
     fn word(&self, _index: usize) -> Word {
         self.word
     }

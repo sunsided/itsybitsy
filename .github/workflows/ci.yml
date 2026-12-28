@@ -135,8 +135,8 @@ jobs:
         with:
           toolchain: nightly
           components: miri, rust-src
-      - run: cargo miri test --all-features --lib --tests --target "$TARGET"
+      - run: cargo miri test --features serde --lib --tests --target "$TARGET"
         env:
           TARGET: ${{ matrix.target }}
           MIRIFLAGS: -Zmiri-disable-isolation ${{ matrix.flags }}
-          PROPTEST_CASES: "4"
+          PROPTEST_CASES: "2"

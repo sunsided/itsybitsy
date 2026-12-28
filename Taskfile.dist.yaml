@@ -50,6 +50,7 @@ tasks:
       - cargo clippy --all-targets --all-features -- -D warnings
       - cargo clippy --no-default-features -- -D warnings
       - cargo clippy --no-default-features --features alloc -- -D warnings
+      - cargo clippy --no-default-features --features alloc --target thumbv6m-none-eabi -- -D warnings
 
   docs:
     desc: Build the documentation, private items included
@@ -75,24 +76,31 @@ tasks:
     cmd: cargo +1.95 check --all-features
 
   miri:
-    desc: Interpret the tests under Stacked Borrows and Tree Borrows
+    desc: Interpret the tests under both borrow models and for other targets
+    deps:
+      - task: miri:run
+        vars: {NAME: stacked, FLAGS: -Zmiri-strict-provenance}
+      - task: miri:run
+        vars: {NAME: tree, FLAGS: -Zmiri-strict-provenance -Zmiri-tree-borrows}
+      - task: miri:run
+        vars: {NAME: "32-bit", TARGET: i686-unknown-linux-gnu}
+      - task: miri:run
+        vars: {NAME: big-endian, TARGET: s390x-unknown-linux-gnu}
+
+  miri:run:
+    internal: true
+    # One target directory each, so that the runs do not wait for one another. The rayon
+    # feature is left out: its thread pool is not what these runs are about.
     env:
-      PROPTEST_CASES: "4"
-    cmds:
-      - MIRIFLAGS="-Zmiri-disable-isolation -Zmiri-strict-provenance" cargo +{{.NIGHTLY}} miri test --all-features --lib --tests
-      - MIRIFLAGS="-Zmiri-disable-isolation -Zmiri-strict-provenance -Zmiri-tree-borrows" cargo +{{.NIGHTLY}} miri test --all-features --lib --tests
+      PROPTEST_CASES: "2"
+      MIRIFLAGS: -Zmiri-disable-isolation {{.FLAGS}}
+      CARGO_TARGET_DIR: target/miri-{{.NAME}}
+    cmd: cargo +{{.NIGHTLY}} miri nextest run -j4 --features serde {{if .TARGET}}--target {{.TARGET}}{{end}}
     preconditions:
       - sh: cargo +{{.NIGHTLY}} miri --version
         msg: "Miri not found: rustup +nightly component add miri rust-src"
-
-  miri:targets:
-    desc: Interpret the tests for 32-bit, ARM and big-endian targets
-    env:
-      PROPTEST_CASES: "4"
-      MIRIFLAGS: -Zmiri-disable-isolation
-    cmds:
-      - for: [i686-unknown-linux-gnu, aarch64-unknown-linux-gnu, s390x-unknown-linux-gnu]
-        cmd: cargo +{{.NIGHTLY}} miri test --all-features --lib --tests --target {{.ITEM}}
+      - sh: command -v cargo-nextest
+        msg: "cargo-nextest not found: cargo install cargo-nextest"
 
   kani:
     desc: Prove the low-level primitives

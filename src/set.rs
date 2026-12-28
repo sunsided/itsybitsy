@@ -76,9 +76,11 @@ macro_rules! BitSet {
 #[macro_export]
 macro_rules! bitset {
     ($bits:expr $(; $($index:expr),* $(,)?)?) => {{
-        #[allow(unused_mut, reason = "an empty member list changes nothing")]
-        let mut set = <$crate::BitSet![$bits]>::EMPTY;
-        $($(set.insert($index);)*)?
+        let set = <$crate::BitSet![$bits]>::EMPTY;
+        $($(
+            let mut set = set;
+            set.insert($index);
+        )*)?
         set
     }};
 }
@@ -381,12 +383,20 @@ impl<const BITS: usize, const WORDS: usize> BitSource for BitSet<BITS, WORDS> {
         BITS
     }
 
-    #[inline]
+    #[expect(
+        clippy::inline_always,
+        reason = "must inherit the caller's target features"
+    )]
+    #[inline(always)]
     fn word(&self, index: usize) -> Word {
         self.words[index]
     }
 
-    #[inline]
+    #[expect(
+        clippy::inline_always,
+        reason = "must inherit the caller's target features"
+    )]
+    #[inline(always)]
     fn block(&self, index: usize) -> Block {
         block_of(&self.words, index)
     }

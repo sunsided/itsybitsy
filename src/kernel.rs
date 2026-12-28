@@ -61,7 +61,11 @@ impl<S: BitSource> Kernel for CountOnes<S> {
 }
 
 /// Returns the incomplete last word of `source` without its unused bits, or zero.
-#[inline]
+#[expect(
+    clippy::inline_always,
+    reason = "must inherit the caller's target features"
+)]
+#[inline(always)]
 fn tail_word<S: BitSource>(source: &S) -> Word {
     let bits = source.bit_len();
 
@@ -73,7 +77,11 @@ fn tail_word<S: BitSource>(source: &S) -> Word {
 }
 
 /// Counts the ones in one block.
-#[inline]
+#[expect(
+    clippy::inline_always,
+    reason = "must inherit the caller's target features"
+)]
+#[inline(always)]
 fn count_block(block: &Block) -> usize {
     let mut count = 0;
 
@@ -124,12 +132,20 @@ pub(crate) trait Transform {
 pub(crate) struct Combine<S, F>(pub(crate) S, pub(crate) F);
 
 impl<S: BitSource, F: Fn(Word, Word) -> Word> Transform for Combine<S, F> {
-    #[inline]
+    #[expect(
+        clippy::inline_always,
+        reason = "must inherit the caller's target features"
+    )]
+    #[inline(always)]
     fn word(&self, index: usize, old: Word) -> Word {
         (self.1)(old, self.0.word(index))
     }
 
-    #[inline]
+    #[expect(
+        clippy::inline_always,
+        reason = "must inherit the caller's target features"
+    )]
+    #[inline(always)]
     fn block(&self, index: usize, mut old: Block) -> Block {
         let new = self.0.block(index);
 
@@ -145,12 +161,20 @@ impl<S: BitSource, F: Fn(Word, Word) -> Word> Transform for Combine<S, F> {
 pub(crate) struct Effects<A, D>(pub(crate) A, pub(crate) D);
 
 impl<A: BitSource, D: BitSource> Transform for Effects<A, D> {
-    #[inline]
+    #[expect(
+        clippy::inline_always,
+        reason = "must inherit the caller's target features"
+    )]
+    #[inline(always)]
     fn word(&self, index: usize, old: Word) -> Word {
         (old & !self.1.word(index)) | self.0.word(index)
     }
 
-    #[inline]
+    #[expect(
+        clippy::inline_always,
+        reason = "must inherit the caller's target features"
+    )]
+    #[inline(always)]
     fn block(&self, index: usize, mut old: Block) -> Block {
         let adds = self.0.block(index);
         let deletes = self.1.block(index);

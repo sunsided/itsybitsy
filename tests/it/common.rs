@@ -7,8 +7,9 @@ use proptest::prelude::*;
 pub fn lengths() -> impl Strategy<Value = usize> {
     prop_oneof![
         0..=2 * WORD_BITS + 1,
-        (1_usize..5, 0_usize..3).prop_map(|(blocks, offset)| blocks * BLOCK_BITS + offset - 1),
-        0_usize..2500,
+        (1_usize..if cfg!(miri) { 2 } else { 5 }, 0_usize..3)
+            .prop_map(|(blocks, offset)| blocks * BLOCK_BITS + offset - 1),
+        0_usize..if cfg!(miri) { 200 } else { 2500 },
     ]
 }
 

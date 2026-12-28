@@ -236,6 +236,13 @@ pub trait BitOps: BitSource {
     fn to_bitvec(&self) -> crate::BitVec {
         crate::BitVec::from_source(self)
     }
+
+    /// Encodes the sequence in the [interchange format](crate::format).
+    #[cfg(feature = "alloc")]
+    #[must_use]
+    fn to_bytes(&self) -> alloc::vec::Vec<u8> {
+        crate::format::encode_dense(self)
+    }
 }
 
 impl<S: BitSource + ?Sized> BitOps for S {}
