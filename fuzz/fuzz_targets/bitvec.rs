@@ -21,6 +21,8 @@ enum Edit {
     Remove(u16),
     /// Removes a bit and fills the gap with the last one.
     SwapRemove(u16),
+    /// Writes a bit that can be behind the end.
+    GrowAndSet(u16, bool),
     /// Changes the length.
     Resize(u16, bool),
     /// Writes a range.
@@ -66,6 +68,12 @@ fn apply(edit: &Edit, bits: &mut BitVec, expected: &mut Vec<bool>) {
             assert_eq!(bits.swap_remove(index), expected.swap_remove(index));
         }
         Edit::Remove(_) | Edit::SwapRemove(_) => {}
+        Edit::GrowAndSet(index, bit) => {
+            let index = limit(index, MAX_LEN);
+            bits.grow_and_set(index, bit);
+            expected.resize(len.max(index + 1), false);
+            expected[index] = bit;
+        }
         Edit::Resize(new, bit) => {
             bits.resize(limit(new, MAX_LEN), bit);
             expected.resize(limit(new, MAX_LEN), bit);

@@ -225,6 +225,36 @@ impl BitVec {
         *word = (*word & !bit_mask(index)) | (Word::from(bit) << (index % WORD_BITS));
     }
 
+    /// Writes the bit at `index`. If the vector is too short, it first grows with zeros so
+    /// that `index` becomes the last position.
+    ///
+    /// Constant time if the vector does not grow, else linear in the number of new bits, with
+    /// the amortized allocation of [`push`](Self::push). Do not pass an untrusted `index`: a
+    /// large one allocates `index / 8` bytes.
+    ///
+    /// ```
+    /// use itsybitsy::{BitVec, prelude::*};
+    ///
+    /// let mut seen = BitVec::new();
+    /// seen.grow_and_set(200, true);
+    /// seen.grow_and_set(3, true);
+    ///
+    /// assert_eq!(seen.len(), 201);
+    /// assert!(seen.iter_ones().eq([3, 200]));
+    /// ```
+    ///
+    /// # Panics
+    ///
+    /// Panics if `index` is `usize::MAX`.
+    pub fn grow_and_set(&mut self, index: usize, bit: bool) {
+        if index >= self.len {
+            let len = index.checked_add(1).expect("bit index overflows usize");
+            self.resize(len, false);
+        }
+
+        self.set(index, bit);
+    }
+
     /// Inverts the bit at `index` and returns its new value. Constant time.
     ///
     /// # Panics

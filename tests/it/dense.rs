@@ -269,3 +269,31 @@ fn misuse_panics() {
     assert_panics(|| <BitSet![10]>::new().insert(10));
     assert_panics(|| <BitSet![10]>::from_source(&long));
 }
+
+#[test]
+fn grow_and_set_fills_with_zeros() {
+    for (start, index) in [
+        (0, 0),
+        (0, 63),
+        (0, 64),
+        (5, 5),
+        (64, 64),
+        (64, 700),
+        (700, 9),
+    ] {
+        for bit in [false, true] {
+            let mut bits = BitVec::repeat(true, start);
+            let mut expected = vec![true; start];
+            bits.grow_and_set(index, bit);
+            expected.resize(start.max(index + 1), false);
+            expected[index] = bit;
+            assert_eq!(bits, expected.into_iter().collect::<BitVec>());
+        }
+    }
+}
+
+#[test]
+#[should_panic(expected = "overflows")]
+fn grow_and_set_rejects_the_last_index() {
+    BitVec::new().grow_and_set(usize::MAX, true);
+}
