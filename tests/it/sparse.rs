@@ -101,6 +101,28 @@ fn dense_conversions_round_trip() {
 
 #[test]
 #[cfg_attr(miri, ignore = "too slow")]
+fn dense_conversion_checks_the_length() {
+    let array: SparseBitSet = [3, 65_536 + 9].into_iter().collect();
+    let bitmap: SparseBitSet = (0..65_536 + 10_000)
+        .filter(|value| value % 3 != 1)
+        .collect();
+    let mut runs: SparseBitSet = (5..65_536 + 20_000).collect();
+    runs.optimize();
+
+    for set in [array, bitmap, runs] {
+        let last = set.select(set.len() - 1).unwrap() as usize;
+        let bits = set.to_bitvec(last + 1);
+        assert!(bits.iter_ones().eq(set.iter().map(|value| value as usize)));
+        assert_eq!(set.to_bitvec(last + 70_000).iter_ones().last(), Some(last));
+
+        for len in [0, 9, 65_536, last] {
+            assert!(std::panic::catch_unwind(|| set.to_bitvec(len)).is_err());
+        }
+    }
+}
+
+#[test]
+#[cfg_attr(miri, ignore = "too slow")]
 fn forms_switch_at_the_limit() {
     let mut set: SparseBitSet = (0..4096).map(|index| index * 2).collect();
     assert_eq!(set.memory(), 8192);

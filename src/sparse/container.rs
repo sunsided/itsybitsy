@@ -96,7 +96,7 @@ impl Container {
     }
 
     /// Copies the members to a bitmap.
-    fn to_bits(&self) -> BitBox {
+    pub(super) fn to_bits(&self) -> BitBox {
         match self {
             Self::Array(members) => BitBox::from_members(
                 CHUNK_BITS,

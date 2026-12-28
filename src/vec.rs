@@ -88,7 +88,11 @@ impl BitVec {
     /// Creates a vector of `len` zeros.
     #[must_use]
     pub fn zeros(len: usize) -> Self {
-        Self::repeat(false, len)
+        // Fresh memory from the system is already zero, so this does not touch it.
+        Self {
+            words: alloc::vec![0; words_for(len)],
+            len,
+        }
     }
 
     /// Creates a vector from the first `len` bits of `words`, lowest bit first.
@@ -109,11 +113,7 @@ impl BitVec {
     /// Evaluates a sequence into a new vector.
     #[must_use]
     pub fn from_source<S: BitSource>(source: S) -> Self {
-        let len = source.bit_len();
-        let mut bits = Self {
-            words: alloc::vec![0; words_for(len)],
-            len,
-        };
+        let mut bits = Self::zeros(source.bit_len());
         crate::BitOpsMut::assign(&mut bits, source);
 
         bits
