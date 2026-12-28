@@ -53,24 +53,28 @@ some noise. Reproduce them with `task bench`.
 
 | Operation | Bits | itsybitsy | fixedbitset 0.5 | bitvec 1.1 |
 |---|---:|---:|---:|---:|
-| Count ones | 128 | 3.5 ns | **2.6 ns** | 4.2 ns |
-| | 64 Ki | **189 ns** | 511 ns | 504 ns |
-| | 16 Mi | **49 µs** | 134 µs | 136 µs |
-| Intersection count | 128 | 3.9 ns | **2.9 ns** | 35 ns ¹ |
-| | 64 Ki | **222 ns** | 610 ns | 11 µs ¹ |
-| Subset test, complete scan | 64 Ki | **129 ns** | 188 ns | |
-| | 16 Mi | 51 µs | **46 µs** | |
-| Add and delete effects | 128 | 3.6 ns | **3.5 ns** | |
-| | 64 Ki | **180 ns** | 247 ns ² | |
-| Iterate ones, half set | 64 Ki | 18.8 µs | **17.7 µs** | 204 µs |
-| Iterate ones, 1 of 256 set | 64 Ki | 792 ns | **503 ns** | 1.9 µs |
-| `(a & b) \| (c & !d)`, count | 64 Ki | **289 ns** | | 32 µs ¹ |
-| | 16 Mi | **101 µs** | | 8.6 ms ¹ |
-| Copy to another bit offset | 64 Ki | **1.1 µs** | | 8.8 µs |
+| Count ones | 128 | 3.4 ns | **2.4 ns** | 4.1 ns |
+| | 64 Ki | **189 ns** | 517 ns | 499 ns |
+| | 16 Mi | **58 µs** | 131 µs | 144 µs |
+| Intersection count | 128 | 3.7 ns | **2.9 ns** | 34 ns ¹ |
+| | 64 Ki | **219 ns** | 558 ns | 11 µs ¹ |
+| Subset test, complete scan | 64 Ki | **126 ns** | 180 ns | |
+| | 16 Mi | 49 µs | **45 µs** | |
+| Add and delete effects | 128 | 3.5 ns | **3.2 ns** | |
+| | 64 Ki | **156 ns** | 199 ns ² | |
+| The same, with the changed bits | 128 | **4.2 ns** | 6.6 ns ² | |
+| | 64 Ki | **217 ns** | 349 ns ² | |
+| Iterate ones, half set | 64 Ki | 19.0 µs | **17.9 µs** | 198 µs |
+| Iterate ones, 1 of 16 set | 64 Ki | 3.1 µs | **2.2 µs** | 28 µs |
+| Iterate ones, 1 of 256 set | 64 Ki | 816 ns | **477 ns** | 2.0 µs |
+| `(a & b) \| (c & !d)`, count | 64 Ki | **300 ns** | | 31 µs ¹ |
+| | 16 Mi | **108 µs** | | 8.1 ms ¹ |
+| Copy to another bit offset | 64 Ki | **1.1 µs** | | 9.4 µs |
 
-¹ No direct API: clones an operand and counts the result. ² Two calls.
+¹ No direct API: clones an operand and counts the result. ² Two calls, or four with
+the changed bits.
 
-The same expression with temporary vectors of this crate takes 879 ns at 64 Ki and 543 µs at
+The same expression with temporary vectors of this crate takes 865 ns at 64 Ki and 492 µs at
 16 Mi. Set-bit iterators know their exact length in constant time. That takes one counting
 pass up front, which `fixedbitset` does not make.
 
@@ -78,9 +82,9 @@ Rank and select on 16 Mi bits, at scattered positions:
 
 | Index | `rank1` | `select1` | Memory |
 |---|---:|---:|---:|
-| `PrefixRank` | 4.5 ns | 144 ns | 100 % |
-| `RankSelect` | 12 ns | 87 ns | 3 % |
-| `FenwickRank` (updatable) | 19 ns | 80 ns | 13 % |
+| `PrefixRank` | 4.8 ns | 151 ns | 100 % |
+| `RankSelect` | 12 ns | 96 ns | 3 % |
+| `FenwickRank` (updatable) | 21 ns | 84 ns | 13 % |
 
 ## Good to know
 
