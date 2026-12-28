@@ -3,5 +3,7 @@
 
 mod common;
 mod dense;
+mod embedded;
 mod exhaustive;
+mod rank;
 mod view;

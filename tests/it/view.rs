@@ -210,7 +210,7 @@ fn empty_needles_always_match() {
     let empty = itsybitsy::BitVec::new();
     let view = empty.slice(..);
     assert!(view.contains(&empty) && view.starts_with(&empty) && view.ends_with(&empty));
-    assert!(!view.ends_with(&itsybitsy::BitVec::zeros(1)));
+    assert!(!view.ends_with(itsybitsy::BitVec::zeros(1)));
 }
 
 #[test]
