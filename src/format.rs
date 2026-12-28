@@ -16,10 +16,26 @@
 //! assert_eq!(BitVec::from_bytes(&bytes[..16]), Err(DecodeError::Length));
 //! ```
 
+// This module reads untrusted bytes, so it follows stricter rules than the rest of the crate.
+#![deny(
+    clippy::unwrap_used,
+    clippy::panic,
+    clippy::todo,
+    clippy::unimplemented,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    clippy::as_conversions,
+    clippy::let_underscore_must_use,
+    clippy::unwrap_in_result,
+    clippy::panic_in_result_fn,
+    clippy::missing_assert_message
+)]
+
 mod sparse;
 
 use alloc::vec::Vec;
 use core::fmt;
+use core::iter::repeat_n;
 
 use crate::boxed::BitBox;
 use crate::effects::BitOpsMut;
@@ -41,11 +57,22 @@ const VERSION: u8 = 1;
 #[derive(Clone, Copy)]
 enum Kind {
     /// A plain sequence of bits.
-    Dense = 1,
+    Dense,
     /// A [`BitGrid`].
-    Grid = 2,
+    Grid,
     /// A [`SparseBitSet`](crate::SparseBitSet).
-    Sparse = 3,
+    Sparse,
+}
+
+impl Kind {
+    /// Returns the byte that identifies the kind in the header.
+    const fn tag(self) -> u8 {
+        match self {
+            Self::Dense => 1,
+            Self::Grid => 2,
+            Self::Sparse => 3,
+        }
+    }
 }
 
 /// Why bytes could not be decoded.
@@ -85,23 +112,26 @@ impl fmt::Display for DecodeError {
 
 impl core::error::Error for DecodeError {}
 
+/// Widens a size to the 64 bits that the format uses.
+fn wide(size: usize) -> u64 {
+    u64::try_from(size).expect("usize has at most 64 bits")
+}
+
 /// Writes the header.
 fn write_header(bytes: &mut Vec<u8>, kind: Kind, length: usize) {
     bytes.extend(MAGIC);
-    bytes.extend([VERSION, kind as u8, 0, 0]);
-    bytes.extend((length as u64).to_le_bytes());
+    bytes.extend([VERSION, kind.tag(), 0, 0]);
+    bytes.extend(wide(length).to_le_bytes());
 }
 
 /// Appends the packed bits of `source`.
 fn write_bits<S: BitSource>(bytes: &mut Vec<u8>, source: S) {
     let len = source.bit_len();
     let start = bytes.len();
-    bytes.resize(start + len.div_ceil(8), 0);
+    bytes.extend(repeat_n(0, len.div_ceil(8)));
+    let (_, packed) = bytes.split_at_mut(start);
 
-    bytes[start..]
-        .view_bits_mut::<Lsb0>()
-        .slice(..len)
-        .assign(source);
+    packed.view_bits_mut::<Lsb0>().slice(..len).assign(source);
 }
 
 /// Takes pieces from the front of the input.
@@ -122,7 +152,7 @@ impl<'a> Reader<'a> {
             return Err(DecodeError::Version(version));
         }
 
-        if found != kind as u8 {
+        if found != kind.tag() {
             return Err(DecodeError::Kind(found));
         }
 
@@ -178,9 +208,16 @@ impl<'a> Reader<'a> {
     }
 }
 
+/// Multiplies all extents, or returns `None` if the result does not fit in `usize`.
+fn product(extents: &[usize]) -> Option<usize> {
+    extents
+        .iter()
+        .try_fold(1_usize, |product, &extent| product.checked_mul(extent))
+}
+
 /// Encodes a plain sequence.
 pub(crate) fn encode_dense<S: BitSource>(source: S) -> Vec<u8> {
-    let mut bytes = Vec::with_capacity(16 + source.bit_len().div_ceil(8));
+    let mut bytes = Vec::with_capacity(source.bit_len().div_ceil(8).saturating_add(16));
     write_header(&mut bytes, Kind::Dense, source.bit_len());
     write_bits(&mut bytes, source);
 
@@ -250,7 +287,7 @@ impl<const D: usize> BitGrid<D> {
         bytes.extend(dimensions.to_le_bytes());
 
         for extent in self.shape() {
-            bytes.extend((extent as u64).to_le_bytes());
+            bytes.extend(wide(extent).to_le_bytes());
         }
 
         for row in self.rows().take(self.stored_rows()) {
@@ -296,15 +333,14 @@ impl<const D: usize> BitGrid<D> {
     /// Checks an untrusted shape before memory is allocated for it.
     fn check_encoded_shape(shape: [usize; D], len: usize, bytes: usize) -> Result<(), DecodeError> {
         Self::word_count(shape).ok_or(DecodeError::Length)?;
+        let (row_len, outer) = shape.split_last().ok_or(DecodeError::Shape)?;
+        let rows = product(outer).ok_or(DecodeError::Length)?;
 
-        if shape.iter().product::<usize>() != len {
+        if rows.checked_mul(*row_len) != Some(len) {
             return Err(DecodeError::Shape);
         }
 
-        let rows: usize = shape[..D - 1].iter().product();
-        let expected = rows.checked_mul(shape[D - 1].div_ceil(8));
-
-        if expected == Some(bytes) {
+        if rows.checked_mul(row_len.div_ceil(8)) == Some(bytes) {
             Ok(())
         } else {
             Err(DecodeError::Length)

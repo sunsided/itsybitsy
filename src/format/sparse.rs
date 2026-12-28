@@ -63,7 +63,8 @@ fn read_chunk(reader: &mut Reader<'_>) -> Result<Chunk, DecodeError> {
 
 /// Takes `count` 16-bit integers.
 fn read_integers(reader: &mut Reader<'_>, count: usize) -> Result<Vec<u16>, DecodeError> {
-    let (pairs, _) = reader.take(2 * count)?.as_chunks();
+    let size = count.checked_mul(2).ok_or(DecodeError::Length)?;
+    let (pairs, _) = reader.take(size)?.as_chunks();
 
     Ok(pairs.iter().map(|&pair| u16::from_le_bytes(pair)).collect())
 }
@@ -103,13 +104,16 @@ fn read_runs(reader: &mut Reader<'_>, count: usize) -> Result<Container, DecodeE
         return Err(DecodeError::Members);
     }
 
-    let ends = read_integers(reader, 2 * count)?;
+    let ends = read_integers(reader, count.checked_mul(2).ok_or(DecodeError::Length)?)?;
     let (pairs, _) = ends.as_chunks();
     let runs: Vec<Run> = pairs
         .iter()
         .map(|&[first, last]| Run { first, last })
         .collect();
-    let separate = |left: &Run, right: &Run| right.first > left.last && right.first - left.last > 1;
+    let separate = |left: &Run, right: &Run| {
+        let next = left.last.checked_add(1);
+        next.is_some_and(|next| right.first > next)
+    };
 
     if runs.iter().all(|run| run.first <= run.last) && runs.is_sorted_by(separate) {
         Ok(Container::Runs(runs))
