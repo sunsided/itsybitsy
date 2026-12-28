@@ -59,8 +59,8 @@
 //!
 //! Each method documents its cost if it is not one pass over the words. A pass handles 512
 //! bits per step. On `x86_64` with the `std` feature, passes over 1024 bits or more pick AVX2
-//! or AVX-512 code at run time. The AVX-512 path has only been compiled, not run: the
-//! machine this was developed on does not support it.
+//! or AVX-512 code at run time. The AVX-512 path passes its tests on CI
+//! machines that support it, but its speed has not been measured.
 //!
 //! # Features
 //!

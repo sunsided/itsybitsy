@@ -1,8 +1,16 @@
+# Keep `ci` in sync with .github/workflows/ci.yml: same checks, same flags.
 version: "3"
+
+includes:
+  fuzz:
+    taskfile: fuzz/Taskfile.dist.yaml
+    dir: fuzz
 
 vars:
   # Miri needs a nightly toolchain that ships the component.
   NIGHTLY: '{{ .NIGHTLY | default "nightly" }}'
+  # Branching model that lint:branch checks: main plus feature/*.
+  BRANCH_FLOW: github
 
 tasks:
   default:
@@ -11,17 +19,31 @@ tasks:
     silent: true
 
   build:
-    desc: Build the library with all features
-    cmd: cargo build --all-features
+    desc: Build all targets with all features, then the fuzz targets
+    cmds:
+      - cargo build --all-targets --all-features {{.CLI_ARGS}}
+      - task: fuzz:build
 
   test:
     desc: Run all tests and doctests
     cmds:
       - cargo nextest run --all-features {{.CLI_ARGS}}
-      - cargo test --doc --all-features
+      - task: test:doc
     preconditions:
       - sh: command -v cargo-nextest
-        msg: "cargo-nextest not found: cargo install cargo-nextest"
+        msg: "cargo-nextest not found: cargo install --locked cargo-nextest"
+
+  test:doc:
+    desc: Run the doctests, which nextest does not run
+    aliases: [test:docs]
+    cmd: cargo test --all-features --doc
+
+  test:prop:
+    desc: Run the property tests with a high case count (PROPTEST_CASES, default 10000)
+    env:
+      PROPTEST_CASES: '{{.PROPTEST_CASES | default "10000"}}'
+    # A nested `task` process inherits env. `task: test` does not.
+    cmd: task test
 
   test:word32:
     desc: Run the tests with 32-bit storage words
@@ -36,32 +58,111 @@ tasks:
     cmd: cargo test --no-default-features --features alloc
 
   fmt:
-    desc: Format the code
+    desc: Format the code, fuzz targets included
     aliases: [format]
-    cmd: cargo fmt --all
+    cmds:
+      - cargo fmt --all
+      - task: fuzz:fmt
 
   fmt:check:
     desc: Check the formatting
     cmd: cargo fmt --all --check
 
   lint:
+    desc: Run all linters
+    cmds:
+      - task: lint:clippy
+      - task: lint:separators
+      - task: lint:readme
+      - task: lint:typos
+      - task: lint:mermaid
+      - task: lint:review
+      - task: lint:actions
+
+  lint:clippy:
     desc: Pedantic clippy for every feature set, warnings are errors
     cmds:
       - cargo clippy --all-targets --all-features -- -D warnings
       - cargo clippy --no-default-features -- -D warnings
       - cargo clippy --no-default-features --features alloc -- -D warnings
       - cargo clippy --no-default-features --features alloc --target thumbv6m-none-eabi -- -D warnings
+    preconditions:
+      - sh: rustup target list --installed | grep -q thumbv6m-none-eabi
+        msg: "Target missing: rustup target add thumbv6m-none-eabi"
 
-  docs:
+  lint:fix:
+    desc: Auto-fix clippy findings and typos, then format (review the diff)
+    cmds:
+      - cargo clippy --all-targets --all-features --fix --allow-dirty --allow-staged
+      - typos --write-changes
+      - task: fmt
+
+  lint:separators:
+    desc: Fail on `// ----` style separator comments (split the file into modules instead)
+    cmds:
+      - "! grep -rnE --include='*.rs' --exclude-dir=target --exclude-dir=.git '^[[:space:]]*//+[[:space:]]*[-=*#~_/]{4,}' ."
+
+  lint:readme:
+    desc: Fail on relative links or images in README files (crates.io needs absolute URLs)
+    cmds:
+      # `if` instead of `! a | b`: Task's shell does not negate pipelines like bash does.
+      - |
+        # docs/review/README.md is a GitHub-only index with generated relative links.
+        if grep -rnoE --include='README.md' --exclude-dir=target --exclude-dir=.git --exclude-dir=review '(\]\(|src=")[^)"]*' . \
+          | grep -vE ':(\]\(|src=")(https?://|#|mailto:)'; then
+          echo "use absolute URLs for these links"
+          exit 1
+        fi
+
+  lint:typos:
+    desc: Spell-check code and docs
+    preconditions:
+      - sh: command -v typos
+        msg: "typos not found - cargo install --locked typos-cli"
+    cmds:
+      - typos
+
+  lint:mermaid:
+    desc: Render every mermaid diagram (Markdown and doc comments) to catch broken ones
+    cmds:
+      # Passes without mermaid-cli when there are no diagrams; set MMDC to override the command.
+      - python3 scripts/lint-mermaid.py
+
+  lint:review:
+    desc: Check that docs/review/ index and generated Copilot instructions are current
+    cmds:
+      - python3 scripts/review-index.py --check
+
+  review:index:
+    desc: Regenerate docs/review/README.md and .github/instructions/ from the review topics
+    cmds:
+      - python3 scripts/review-index.py
+
+  lint:branch:
+    desc: Check the branch name against the branching model (BRANCH=..., default current)
+    cmds:
+      - sh scripts/check-branch.sh "{{.BRANCH}}" "{{.BRANCH_FLOW}}"
+
+  lint:actions:
+    desc: Lint GitHub Actions workflows (actionlint + zizmor)
+    preconditions:
+      - sh: command -v uvx
+        msg: "uvx not found - https://docs.astral.sh/uv/getting-started/installation/"
+    cmds:
+      # Run through uvx, not a local install: the snap build cannot read repos outside $HOME.
+      - uvx --from actionlint-py actionlint
+      - uvx zizmor .github/
+
+  doc:
     desc: Build the documentation, private items included
-    aliases: [doc]
+    aliases: [docs]
     env:
-      RUSTDOCFLAGS: -D warnings
+      RUSTDOCFLAGS: -D warnings --html-in-header {{.ROOT_DIR}}/docs/mermaid.html
     cmd: cargo doc --all-features --no-deps --document-private-items
 
   bench:
     desc: Run the benchmarks (filter with `task bench -- count`)
-    cmd: cargo bench --all-features -- {{.CLI_ARGS}}
+    cmd: cargo bench --all-features --bench '*' -- {{.CLI_ARGS}}
 
   embedded:
     desc: Build without std for embedded and wasm targets
@@ -72,8 +173,11 @@ tasks:
         cmd: cargo build --no-default-features --features alloc --target {{.ITEM}}
 
   msrv:
-    desc: Check the library on the minimum supported Rust version
-    cmd: cargo +1.95 check --all-features
+    desc: Check the crate on its declared rust-version
+    cmd: cargo hack check --rust-version --all-targets --all-features
+    preconditions:
+      - sh: cargo hack --version
+        msg: "cargo-hack not found: cargo install --locked cargo-hack"
 
   miri:
     desc: Interpret the tests under both borrow models and for other targets
@@ -110,34 +214,52 @@ tasks:
       - sh: command -v cargo-kani
         msg: "Kani not found: cargo install --locked kani-verifier && cargo kani setup"
 
-  fuzz:smoke:
-    desc: Fuzz the decoder for 60 seconds
-    cmd: cargo +{{.NIGHTLY}} fuzz run decode -- -max_total_time=60
-    preconditions:
-      - sh: command -v cargo-fuzz
-        msg: "cargo-fuzz not found: cargo install cargo-fuzz"
-
   deny:
     desc: Check licenses, advisories and sources of dependencies
-    cmd: cargo deny check
+    cmd: cargo deny --all-features check
+    preconditions:
+      - sh: cargo deny --version
+        msg: "cargo-deny not found: cargo install --locked cargo-deny"
+
+  semver:
+    desc: Check published library crates for semver violations
+    preconditions:
+      - sh: cargo semver-checks --version
+        msg: "cargo-semver-checks not found - cargo install --locked cargo-semver-checks"
+    cmds:
+      - cargo semver-checks 
+
+  coverage:
+    desc: Write a coverage report to lcov.info (HTML with `task coverage -- --html`)
+    cmd: cargo llvm-cov nextest --all-features {{.CLI_ARGS | default "--lcov --output-path lcov.info"}}
+    preconditions:
+      - sh: cargo llvm-cov --version
+        msg: "cargo-llvm-cov not found: cargo install --locked cargo-llvm-cov"
 
   check:
     desc: All static checks
     cmds:
       - task: fmt:check
       - task: lint
-      - task: docs
+      - task: doc
+      - task: deny
       - task: msrv
 
   ci:
-    desc: Everything CI runs except Miri, Kani and fuzzing
+    desc: Run the CI checks locally (mirrors .github/workflows/ci.yml, except Miri, coverage and semver)
     cmds:
+      - task: lint:branch
       - task: check
       - task: test
       - task: test:word32
       - task: test:portable
       - task: embedded
+      - task: fuzz:build
+      - task: fuzz:lint
 
   clean:
-    desc: Remove build output
-    cmd: cargo clean
+    desc: Remove build output (keeps fuzz corpora and crash artifacts)
+    cmds:
+      - cargo clean
+      - task: fuzz:clean
+      - rm -f lcov.info
