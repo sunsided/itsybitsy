@@ -194,3 +194,31 @@ fn parallel_matches_serial() {
         assert_eq!(target.slice(..3).count_ones(), 3);
     }
 }
+
+/// Encodes a sparse set of one chunk with the given runs, valid or not.
+fn encode_runs(runs: &[[u16; 2]]) -> Vec<u8> {
+    let count = u32::try_from(runs.len()).unwrap();
+    let mut bytes = b"ITSY\x01\x03\0\0\x01\0\0\0\0\0\0\0\0\0\x02\0".to_vec();
+    bytes.extend(count.to_le_bytes());
+    bytes.extend(runs.iter().flatten().flat_map(|end| end.to_le_bytes()));
+
+    bytes
+}
+
+#[test]
+fn runs_must_be_ordered_and_separate() {
+    let valid = SparseBitSet::from_bytes(&encode_runs(&[[1, 5], [7, 7], [9, u16::MAX]])).unwrap();
+    assert!(valid.iter().eq((1..=5).chain([7]).chain(9..=65_535)));
+
+    for (name, runs) in [
+        ("overlapping", [[1, 5], [3, 7]]),
+        ("adjacent", [[1, 5], [6, 7]]),
+        ("sharing an end", [[1, 5], [5, 7]]),
+        ("out of order", [[3, 7], [0, 1]]),
+        ("reversed", [[5, 1], [7, 8]]),
+        ("behind the last value", [[1, u16::MAX], [0, 0]]),
+    ] {
+        let decoded = SparseBitSet::from_bytes(&encode_runs(&runs));
+        assert_eq!(decoded, Err(DecodeError::Members), "{name}");
+    }
+}
