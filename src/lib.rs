@@ -70,6 +70,7 @@
 //! | `alloc` | yes | all types on the heap, rank indexes, the [interchange format](mod@format) |
 //! | `rayon` | no | [parallel evaluation](parallel) |
 //! | `serde` | no | `Serialize` and `Deserialize` |
+//! | `bitslice` | no | experimental `&bits[3..17]`; undefined behaviour under Stacked Borrows |
 #![cfg_attr(not(feature = "std"), no_std)]
 
 #[cfg(feature = "alloc")]
@@ -100,6 +101,8 @@ pub mod register;
 #[cfg(feature = "serde")]
 mod serde;
 pub mod set;
+#[cfg(feature = "bitslice")]
+pub mod slice;
 pub mod source;
 #[cfg(feature = "alloc")]
 pub mod sparse;
@@ -120,6 +123,8 @@ pub use ops::BitOps;
 pub use order::{BitOrder, Lsb0, Msb0};
 pub use register::Register;
 pub use set::BitSet;
+#[cfg(feature = "bitslice")]
+pub use slice::BitSlice;
 pub use source::{BitSink, BitSource};
 #[cfg(feature = "alloc")]
 pub use sparse::SparseBitSet;

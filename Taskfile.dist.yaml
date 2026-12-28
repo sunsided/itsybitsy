@@ -81,7 +81,7 @@ tasks:
       - task: miri:run
         vars: {NAME: stacked, FLAGS: -Zmiri-strict-provenance}
       - task: miri:run
-        vars: {NAME: tree, FLAGS: -Zmiri-strict-provenance -Zmiri-tree-borrows}
+        vars: {NAME: tree, FLAGS: -Zmiri-strict-provenance -Zmiri-tree-borrows, FEATURES: ",bitslice"}
       - task: miri:run
         vars: {NAME: "32-bit", TARGET: i686-unknown-linux-gnu}
       - task: miri:run
@@ -89,13 +89,14 @@ tasks:
 
   miri:run:
     internal: true
+    # The bitslice feature is known to fail under Stacked Borrows, the default model.
     # One target directory each, so that the runs do not wait for one another. The rayon
     # feature is left out: its thread pool is not what these runs are about.
     env:
       PROPTEST_CASES: "2"
       MIRIFLAGS: -Zmiri-disable-isolation {{.FLAGS}}
       CARGO_TARGET_DIR: target/miri-{{.NAME}}
-    cmd: cargo +{{.NIGHTLY}} miri nextest run -j4 --features serde {{if .TARGET}}--target {{.TARGET}}{{end}}
+    cmd: cargo +{{.NIGHTLY}} miri nextest run -j4 --features serde{{.FEATURES}} {{if .TARGET}}--target {{.TARGET}}{{end}}
     preconditions:
       - sh: cargo +{{.NIGHTLY}} miri --version
         msg: "Miri not found: rustup +nightly component add miri rust-src"
@@ -104,7 +105,7 @@ tasks:
 
   kani:
     desc: Prove the low-level primitives
-    cmd: cargo kani --no-default-features --features alloc
+    cmd: cargo kani --no-default-features --features alloc,bitslice
     preconditions:
       - sh: command -v cargo-kani
         msg: "Kani not found: cargo install --locked kani-verifier && cargo kani setup"

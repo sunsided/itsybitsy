@@ -8,5 +8,7 @@ mod exhaustive;
 mod format;
 mod grid;
 mod rank;
+#[cfg(feature = "bitslice")]
+mod slice;
 mod sparse;
 mod view;

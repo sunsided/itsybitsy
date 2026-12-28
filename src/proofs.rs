@@ -76,3 +76,23 @@ fn fields_round_trip_lsb0() {
 fn fields_round_trip_msb0() {
     fields_round_trip::<Msb0>();
 }
+
+/// Packing a location into a slice pointer loses nothing.
+#[cfg(feature = "bitslice")]
+#[kani::proof]
+fn slice_locations_round_trip() {
+    use crate::slice::Location;
+
+    let memory = [0_u64; 2];
+    let index: usize = kani::any();
+    let start: usize = kani::any();
+    let len: usize = kani::any();
+    kani::assume(index < 2 && start < 64 && len <= usize::MAX >> 3);
+    let location = Location {
+        memory: &raw const memory[index],
+        start,
+        len,
+    };
+
+    assert_eq!(Location::decode(location.encode()), location);
+}

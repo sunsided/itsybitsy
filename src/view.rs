@@ -145,6 +145,25 @@ impl<M: Memory, O: BitOrder> View<M, O> {
         }
     }
 
+    /// Assembles a view of `len` bits that begin at bit `start` of the first element.
+    #[cfg(feature = "bitslice")]
+    #[inline]
+    pub(crate) fn from_parts(memory: M, start: usize, len: usize) -> Self {
+        Self {
+            memory,
+            start,
+            len,
+            order: PhantomData,
+        }
+    }
+
+    /// Returns the memory, the position of the first bit and the number of bits.
+    #[cfg(feature = "bitslice")]
+    #[inline]
+    pub(crate) fn into_parts(self) -> (M, usize, usize) {
+        (self.memory, self.start, self.len)
+    }
+
     /// Returns the number of bits.
     #[must_use]
     #[inline]

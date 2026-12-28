@@ -72,9 +72,10 @@ Rank and select on 16 Mi bits, at scattered positions:
 - Operations on sequences of different lengths panic.
 - Stable Rust cannot compute a word count from a bit count inside a type, so the fixed-size
   set is written `BitSet![128]`, with a macro.
-- There is no `&bits[3..17]`. Use `bits.slice(3..17)`, which returns a small view value. A
-  reference type like `bitvec`'s `BitSlice` needs a pointer encoding that Miri rejects under
-  Stacked Borrows.
+- Use `bits.slice(3..17)`, which returns a small view value. The syntax `&bits[3..17]` needs
+  the experimental feature `bitslice`. Indexing must return a reference, so the position is
+  hidden inside the pointer. Miri accepts that under Tree Borrows but calls it undefined
+  behaviour under Stacked Borrows, and Rust has not settled on a model yet.
 - The AVX-512 code path has been compiled but not run yet.
 
 ## Features
@@ -85,12 +86,14 @@ Rank and select on 16 Mi bits, at scattered positions:
 | `alloc` | yes | heap types, rank indexes, interchange format |
 | `rayon` | no | parallel evaluation |
 | `serde` | no | `Serialize` and `Deserialize` |
+| `bitslice` | no | experimental `&bits[3..17]`, see above |
 
 The minimum supported Rust version is 1.95.
 
 ## Verification
 
-Unsafe code is limited to calling functions compiled for detected CPU features. Every
+Unsafe code is limited to calling functions compiled for detected CPU features and to the
+optional `bitslice` feature, which Miri checks under Tree Borrows only. Every
 operation is compared with a naive reference, `fixedbitset` or `bitvec`. The tests also run
 under Miri with both borrow models and for 32-bit and big-endian targets, Kani proves the
 word primitives, and a fuzzer covers the decoder. `task --list` shows the commands.

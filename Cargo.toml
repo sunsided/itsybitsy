@@ -26,6 +26,10 @@ rayon = ["std", "dep:rayon"]
 # Serialize and Deserialize through the interchange format.
 serde = ["alloc", "dep:serde"]
 
+# Experimental: `&bits[3..17]` through a reference type. Miri accepts it under Tree Borrows and
+# rejects it under Stacked Borrows.
+bitslice = []
+
 [dependencies]
 rayon = { version = "1.12", optional = true }
 serde = { version = "1", default-features = false, features = ["alloc"], optional = true }
