@@ -50,6 +50,13 @@ fn false_positives_stay_near_the_requested_rate() {
 }
 
 #[test]
+fn overfull_filters_still_find_all_values() {
+    let mut filter = BloomFilter::with_hasher(20, 0.01, Fixed::default());
+    filter.extend(0..200_u64);
+    assert!((0..200_u64).all(|value| filter.may_contain(&value)));
+}
+
+#[test]
 fn size_follows_items_and_rate() {
     let filter = BloomFilter::with_hasher(1000, 0.01, Fixed::default());
     assert_eq!((filter.probes(), filter.bits().capacity()), (7, 10_100));
@@ -109,7 +116,13 @@ fn differently_sized_filters_cannot_be_merged() {
 
 #[test]
 fn impossible_requests_panic() {
-    for (items, rate) in [(1, 0.0), (1, 1.0), (1, f64::NAN), (usize::MAX, 0.1)] {
+    for (items, rate) in [
+        (1, 0.0),
+        (1, 1.0),
+        (1, f64::NAN),
+        (1, f64::INFINITY),
+        (usize::MAX, 0.1),
+    ] {
         let create = || BloomFilter::with_hasher(items, rate, Fixed::default());
         assert!(std::panic::catch_unwind(create).is_err());
     }

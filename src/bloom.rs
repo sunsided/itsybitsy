@@ -110,6 +110,10 @@ impl<S: BuildHasher> BloomFilter<S> {
 
     /// Adds all values of `other`.
     ///
+    /// Both filters must use the same hash function. The check compares the hashes of one
+    /// test value. It finds different seeds, but it cannot prove that two hash functions
+    /// agree on all values. If they do not, the result can miss values of `other`.
+    ///
     /// # Panics
     ///
     /// Panics if the filters differ in size, number of probes or hash function. Filters
