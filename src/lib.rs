@@ -122,7 +122,7 @@ pub use atomic::AtomicBitSet;
 pub use bloom::{BloomFilter, CountingBloomFilter};
 #[cfg(feature = "alloc")]
 pub use boxed::BitBox;
-pub use effects::BitOpsMut;
+pub use effects::{BitOpsMut, OwnedBits};
 #[cfg(feature = "alloc")]
 pub use grid::BitGrid;
 pub use ops::BitOps;
