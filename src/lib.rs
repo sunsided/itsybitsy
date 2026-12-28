@@ -30,6 +30,7 @@
 //! | [`BitView`], [`BitViewMut`], [`BitViewCell`] | bits inside borrowed integers | borrowed |
 //! | [`BitGrid`] | bits in two or more dimensions | heap |
 //! | [`SparseBitSet`] | few or clustered `u32` integers | compressed, heap |
+//! | [`BloomFilter`] | an approximate set of any hashable values | heap |
 //! | [`AtomicBitSet![N]`](struct@AtomicBitSet) | a set shared between threads | inline |
 //! | [`Register`] | bit fields of one integer | inline |
 //!
@@ -80,6 +81,8 @@ extern crate alloc;
 #[cfg(any(target_has_atomic = "32", target_arch = "arm", target_arch = "riscv32"))]
 pub mod atomic;
 #[cfg(feature = "alloc")]
+pub mod bloom;
+#[cfg(feature = "alloc")]
 pub mod boxed;
 pub mod effects;
 pub mod expr;
@@ -114,6 +117,8 @@ pub mod word;
 
 #[cfg(any(target_has_atomic = "32", target_arch = "arm", target_arch = "riscv32"))]
 pub use atomic::AtomicBitSet;
+#[cfg(feature = "alloc")]
+pub use bloom::BloomFilter;
 #[cfg(feature = "alloc")]
 pub use boxed::BitBox;
 pub use effects::BitOpsMut;

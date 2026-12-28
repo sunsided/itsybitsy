@@ -15,7 +15,8 @@ Bit computation and bit addressing for Rust. `no_std`, no mandatory dependencies
 - **Bit addressing.** Views and packed integers at any bit offset of `u8` to `u64` memory, in
   either bit order.
 - **Rank and select** with three index structures, one of them updatable.
-- **More shapes.** Grids with morphology, compressed sparse sets, atomic sets, registers.
+- **More shapes.** Grids with morphology, compressed sparse sets, Bloom filters, atomic
+  sets, registers.
 - **A stable binary format** that is the same on every target.
 
 ## Usage
