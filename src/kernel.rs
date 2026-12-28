@@ -243,15 +243,25 @@ impl<T: Transform> Kernel for UpdateDelta<'_, T> {
     )]
     #[inline(always)]
     fn run(self) {
-        let mask_index = self.words.len().wrapping_sub(1);
+        let blocks = self.bits / BLOCK_BITS;
+        let (body, rest) = self.words.split_at_mut(blocks * BLOCK_WORDS);
+        let (body, _) = body.as_chunks_mut::<BLOCK_WORDS>();
+        let (body_changes, rest_changes) = self.changes.split_at_mut(blocks * BLOCK_WORDS);
+        let (body_changes, _) = body_changes.as_chunks_mut::<BLOCK_WORDS>();
 
-        for (index, (word, change)) in self.words.iter_mut().zip(self.changes).enumerate() {
-            let mask = if index == mask_index {
-                word_mask(self.bits, index)
-            } else {
-                Word::MAX
-            };
-            let new = self.transform.word(index, *word) & mask;
+        for (index, (block, change)) in body.iter_mut().zip(body_changes).enumerate() {
+            let new = self.transform.block(index, *block);
+
+            for ((change, old), new) in change.iter_mut().zip(*block).zip(new) {
+                *change = old ^ new;
+            }
+
+            *block = new;
+        }
+
+        for (offset, (word, change)) in rest.iter_mut().zip(rest_changes).enumerate() {
+            let index = blocks * BLOCK_WORDS + offset;
+            let new = self.transform.word(index, *word) & word_mask(self.bits, index);
             *change = *word ^ new;
             *word = new;
         }

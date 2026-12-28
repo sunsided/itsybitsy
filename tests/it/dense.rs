@@ -127,6 +127,28 @@ proptest! {
     }
 
     #[test]
+    fn transitions_work_on_unaligned_views((state, adds, deletes) in three(), offset in 0..70_usize) {
+        let (state, adds, deletes) = (BitBox::from(pack(&state)), pack(&adds), pack(&deletes));
+        let range = offset..offset + adds.len();
+        let mut expected = state.clone();
+        let expected_changes = expected.apply_delta(&adds, &deletes);
+
+        // The bits around the view are ones and must stay ones.
+        let mut memory = BitVec::repeat(true, range.end + 5);
+        let mut changes = memory.clone();
+        memory.slice_mut(range.clone()).copy_from(&state);
+        let mut effects = memory.clone();
+        effects.slice_mut(range.clone()).apply_effects(&adds, &deletes);
+        memory.slice_mut(range.clone()).apply_delta_into(&adds, &deletes, &mut changes.slice_mut(range.clone()));
+
+        prop_assert_eq!(memory.slice(range.clone()), &expected);
+        prop_assert_eq!(changes.slice(range.clone()), &expected_changes);
+        prop_assert_eq!(memory.count_zeros(), expected.count_zeros());
+        prop_assert_eq!(changes.count_zeros(), expected_changes.count_zeros());
+        prop_assert_eq!(effects, memory);
+    }
+
+    #[test]
     fn vector_edits_match_vec(bits in one(), edits in prop::collection::vec((0..9_u8, any::<prop::sample::Index>(), any::<bool>()), 0..30)) {
         let mut reference = bits;
         let mut packed = pack(&reference);
