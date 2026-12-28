@@ -1,6 +1,7 @@
 //! Behavioural tests against simple reference implementations.
 #![cfg(feature = "alloc")]
 
+mod bloom;
 mod common;
 mod dense;
 mod embedded;
