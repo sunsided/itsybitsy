@@ -21,11 +21,9 @@ Bit computation and bit addressing for Rust. `no_std`, no mandatory dependencies
 
 ## Usage
 
-The crate is not on crates.io yet. Until then, depend on the repository:
-
 ```toml
 [dependencies]
-itsybitsy = { git = "https://github.com/sunsided/itsybitsy" }
+itsybitsy = "0.1"
 ```
 
 ```rust
