@@ -198,6 +198,37 @@ fn effects(c: &mut Criterion) {
     group.finish();
 }
 
+/// State transition that also reports the changed bits.
+fn delta(c: &mut Criterion) {
+    let mut group = c.benchmark_group("apply_delta");
+
+    for len in SIZES {
+        let (mut state, adds, deletes) =
+            (sample(len, 2, 1), sample(len, 16, 2), sample(len, 16, 3));
+        let mut changes = sample(len, 2, 4);
+        group.throughput(Throughput::Bytes(len as u64 / 2));
+        group.bench_function(BenchmarkId::new("itsybitsy", len), |b| {
+            b.iter(|| {
+                state.ours.apply_delta_into(
+                    black_box(&adds.ours),
+                    black_box(&deletes.ours),
+                    &mut changes.ours,
+                );
+            });
+        });
+        group.bench_function(BenchmarkId::new("fixedbitset", len), |b| {
+            b.iter(|| {
+                changes.fixed.clone_from(&state.fixed);
+                state.fixed.difference_with(black_box(&deletes.fixed));
+                state.fixed.union_with(black_box(&adds.fixed));
+                changes.fixed.symmetric_difference_with(&state.fixed);
+            });
+        });
+    }
+
+    group.finish();
+}
+
 /// Copies between different bit offsets.
 fn unaligned_copy(c: &mut Criterion) {
     let mut group = c.benchmark_group("unaligned_copy");
@@ -230,6 +261,7 @@ criterion_group!(
     iterate,
     expression,
     effects,
+    delta,
     unaligned_copy
 );
 criterion_main!(benches);
